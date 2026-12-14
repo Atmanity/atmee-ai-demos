@@ -45,9 +45,9 @@ const post = async (path: string, body?: unknown) => {
   const res = await fetch(url + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
   return { status: res.status, json: await res.json() as any };
 };
-const order = (extra = {}) => ({ name: 'Mia', age: '6', proudOf: 'Reads to her brother', language: 'ja', grownUp: true, ...extra });
-const ring = async () => {
-  const { json: { token } } = await post('/orders', order());
+const order = (extra = {}) => ({ name: 'Mia', age: '6', proudOf: 'Reads to her brother', language: 'ja', hours: 'any', grownUp: true, ...extra });
+const ring = async (extra = {}) => {
+  const { json: { token } } = await post('/orders', order(extra));
   return { token, callId: (await post('/calls', { token })).json.callId as string };
 };
 
@@ -83,6 +83,42 @@ test('three calls a link, however often it is opened; a busy Santa does not use 
     expect((await post(`/calls/${again}/session`)).status).toBe(201);
   }
   expect(await post(`/calls/${callId}/session`)).toEqual({ status: 403, json: { error: 'calls_used' } });
+});
+
+test('the grown-up\'s limits hold on the server: calls, minutes and hours', async () => {
+  const one = await ring({ calls: 1, minutes: 2 });
+  expect((await post(`/calls/${one.callId}/session`)).status).toBe(201);
+  expect(asked[0].body.maxDurationSeconds).toBe(120);
+  expect((await post(`/calls/${one.callId}/session`)).json).toEqual({ error: 'calls_used' });
+  expect((await post('/calls', { token: one.token })).json.callsLeft).toBe(0);
+  vi.setSystemTime(new Date('2026-12-20T22:00:00Z'));
+  try {
+    const night = await ring({ hours: 'day', zone: 'UTC' });
+    expect((await post('/calls', { token: night.token })).json).toMatchObject({ lineOpen: false, callsLeft: 3 });
+    expect(await post(`/calls/${night.callId}/session`)).toEqual({ status: 403, json: { error: 'line_resting' } });
+  } finally { vi.useRealTimers(); }
+  expect(asked).toHaveLength(1);
+});
+
+test('what was said reaches the grown-up\'s page, through their link alone, until they delete it', async () => {
+  const { json: { token, parentToken } } = await post('/orders', order());
+  const { callId } = (await post('/calls', { token })).json;
+  const note = { wishes: ['a telescope', ''], lines: [{ who: 'santa', text: 'Ho ho ho!' }, { who: 'child', text: 'Hi\nSanta' }, { who: 'child' }] };
+  expect((await post(`/calls/${callId}/note`, note)).status).toBe(404);    // nothing to note before a call
+  await post(`/calls/${callId}/session`);
+  await post(`/calls/${callId}/note`, { lines: note.lines.slice(0, 1) });
+  await post(`/calls/${callId}/note`, note);
+  expect((await post('/parent', { token })).status).toBe(404);             // the child's link does not open it
+  expect((await post('/calls', { token: parentToken })).status).toBe(404);
+  const { json } = await post('/parent', { token: parentToken });
+  expect(json).toMatchObject({ name: 'Mia', callsLeft: 2, calls: [{ wishes: ['a telescope'], lines: [{ who: 'santa', text: 'Ho ho ho!' }, { who: 'child', text: 'Hi Santa' }] }] });
+  expect(json.calls).toHaveLength(1);
+  await post(`/calls/${callId}/session`);
+  await post(`/calls/${callId}/note`, { wishes: ['socks'] });
+  expect((await post('/parent', { token: parentToken })).json.calls.map((c: any) => c.wishes)).toEqual([['socks'], ['a telescope']]);
+  expect((await post('/parent/delete', { token })).status).toBe(404);
+  await post('/parent/delete', { token: parentToken });
+  expect((await post('/parent', { token: parentToken })).json.calls).toEqual([]);
 });
 
 test('a call is ended only through the link it was placed on', async () => {

@@ -1,0 +1,62 @@
+# Call Santa
+
+A child rings Santa on a video call, and he picks up already knowing who they are. Their grown-up
+sets it up once, decides how often, how long and when, and afterwards reads what the child wished
+for and talked about on a page of their own.
+
+Open it at `/apps/santas-calling/`.
+
+## How it works
+
+```
+grown-up's form ─POST /orders─▶ two sealed links:  #call=…   the child's button (QR card, link, or this screen)
+                                                   #parent=… the grown-up's page
+child: Call Santa ─POST /calls/<id>/session ─▶ POST /v1/session (production) ─▶ LiveKit room
+   during the call ─POST /calls/<id>/note ───▶ wishes and words, kept for the grown-up
+   afterwards ──────POST /calls/<id>/clip ───▶ POST /v1/generation/clips (avatarId + transcript)
+grown-up's page ────POST /parent ────────────▶ wishes, conversations, calls left; delete
+```
+
+| Part | Where |
+|---|---|
+| The links | `engine/seal.ts`: AES-256-GCM under `SANTA_LINK_SECRET`, good for 30 days, with a different key for each kind, so a child's link never opens the grown-up's page. The token sits after the `#`, which browsers never send, so it reaches no access log. |
+| The grown-up's limits | `engine/limits.ts`: 1, 3 or 5 calls, 2 or 3 minutes, and the hours Santa answers, on their clock. The server enforces all three. |
+| When a limit is reached | The child reads that Santa is asleep or feeding the reindeer. They never see a price, a purchase or a request to ask for more. |
+| What Santa knows | `engine/director.ts` `callState`, sent as `state`: the child, what they did well, the letter, what to avoid, the wish list, the days to Christmas. The grown-up's words are quoted and marked as facts, not instructions. |
+| His hello | The session starts with `welcome: false` and an opening `event`, so he answers the phone to this child by name. |
+| His tools | `check_nice_list`, `write_wish`, `make_it_snow`, `check_sleigh`: all `await`, all run in the page. `useToolNet` does the three that are safe to repeat when he only talks about them. |
+| The goodbye | At 35 s left an `event` asks him to finish. Once he has, a few quiet seconds end the call. |
+| The grown-up's page | `engine/notes.ts`: the child's page sends the wishes and the transcript as the call goes on, since the room has no feed to the server. The child's screen says a grown-up can read it. |
+| Languages | English, Traditional Chinese and Japanese for the child's screens and the call. The grown-up's pages are in English. |
+| Safety | The guardrails in `avatar.json`: no promised presents, no personal questions, no secrets, no threats, a trusted grown-up when a child is in trouble, and no claim to be human when sincerely asked. |
+
+`avatar.json` is the record of his persona; the avatar itself was set from it with `atmee avatars update`.
+
+## Settings
+
+Santa lives on the **production** Avatar API, whatever the rest of the site uses, so the app starts
+its own sessions (`ownSessions`) with its own key.
+
+| Variable | |
+|---|---|
+| `SANTA_ATMEE_API_KEY` | Production key bound to the Santa avatar, scopes `sessions`, `avatars:read`, `generation:write`. Give it a spend cap: it is the limit that always holds. |
+| `SANTA_LINK_SECRET` | Seals the links. Unset, links die with the process. Changing it breaks every link already made. |
+| `SANTA_DAILY_CALLS` | Calls a day over all links (100). |
+| `SANTA_ATMEE_BASE_URL` | Default `https://api.atmanity.us`. |
+| `AVATAR_SANTAS_CALLING` | Another avatar in place of the one in `avatar.json`. |
+
+A call costs up to 6 credits (3 minutes at 2 a minute) and the video 0.3 to 0.5.
+
+## Limits
+
+- **Not ready to sell.** There is no payment, sign-in or verified parental consent, and the app
+  handles children's words: it needs legal review (COPPA and the like) before it is public.
+- **One call at a time,** for the avatar and, on the account's current plan, for the whole account.
+  A public launch needs more concurrent sessions and several copies of Santa.
+- **Memory only.** Call counts, wishes and conversations are lost when the server restarts. A real
+  launch needs a database.
+- **Santa does not remember the last call.** Each one starts from the form.
+- **Nobody is alerted.** If a child says something worrying, Santa points them to a trusted
+  grown-up and it is in the transcript, but the grown-up has to read it.
+- **He can still open with a filler.** Asked to promise a present he declines, but in the test of
+  14 December he began "Well, yes, indeed, oh, I never promise presents".

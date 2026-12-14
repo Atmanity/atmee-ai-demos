@@ -1,5 +1,6 @@
 // The order form, checked the same way in the page (to show what is missing)
 // and on the server (which trusts nothing the page sends).
+import { CALLS, HOURS, MINUTES, zoneOf, type Hours } from './limits.ts';
 import { LANGUAGES, type Language, type Order } from './types.ts';
 
 export const LIMITS = { name: 30, proudOf: 220, wish: 160, avoid: 200, from: 40 } as const;
@@ -28,8 +29,11 @@ export function checkOrder(input: unknown): OrderResult {
   if (!proudOf) return { ok: false, field: 'proudOf' };
   if (raw.grownUp !== true) return { ok: false, field: 'grownUp' };
   const language = (Object.hasOwn(LANGUAGES, String(raw.language)) ? raw.language : 'en') as Language;
+  const oneOf = (allowed: readonly number[], value: unknown) => (allowed.includes(Number(value)) ? Number(value) : 3);
+  const hours = (Object.hasOwn(HOURS, String(raw.hours)) ? raw.hours : 'day') as Hours;
   return {
     ok: true,
-    order: { name, age, proudOf, wish: line(raw.wish, LIMITS.wish), avoid: line(raw.avoid, LIMITS.avoid), from: nameOf(raw.from, LIMITS.from), language },
+    order: { name, age, proudOf, wish: line(raw.wish, LIMITS.wish), avoid: line(raw.avoid, LIMITS.avoid), from: nameOf(raw.from, LIMITS.from), language,
+      calls: oneOf(CALLS, raw.calls), minutes: oneOf(MINUTES, raw.minutes), hours, zone: zoneOf(raw.zone) },
   };
 }

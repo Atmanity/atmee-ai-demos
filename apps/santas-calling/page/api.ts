@@ -14,8 +14,11 @@ export async function post<T>(path: string, body: unknown = {}): Promise<T> {
   return json;
 }
 
-export interface OpenedCall { callId: string; invite: Invite; callsLeft: number }
+export interface OpenedCall { callId: string; invite: Invite; callsLeft: number; lineOpen: boolean }
 
 /** The link a person is sent: the sealed order after the #, which never reaches a server's log. */
 export const linkFor = (token: string) => `${location.origin}${location.pathname}#call=${token}`;
 export const tokenIn = (hash: string) => /^#call=([\w-]+)$/.exec(hash)?.[1] ?? null;
+/** The grown-up's own link, which the child's cannot be turned into. */
+export const parentLinkFor = (token: string) => `${location.origin}${location.pathname}#parent=${token}`;
+export const parentTokenIn = (hash: string) => /^#parent=([\w-]+)$/.exec(hash)?.[1] ?? null;

@@ -3,12 +3,13 @@ import { WORDS } from '../page/words.ts';
 import { wrap } from '../page/certificate.ts';
 import { seasonOf } from './christmas.ts';
 import { addWish, callState, CLIP_WORDS, INSTRUCTIONS, MAX_WISHES, mustDo, TOOLS } from './director.ts';
-import { CALLS_PER_LINK, Ledger } from './ledger.ts';
+import { Ledger } from './ledger.ts';
+import { lineOpen } from './limits.ts';
 import { checkOrder, LIMITS } from './order.ts';
 import { clipRequestId, LINK_DAYS, openLink, sealOrder } from './seal.ts';
 import type { Invite, Order } from './types.ts';
 
-const order: Order = { name: 'Mia', age: 6, proudOf: 'Taught her brother to ride a bike', wish: 'a telescope', avoid: 'the puppy', from: 'Mum and Dad', language: 'en' };
+const order: Order = { name: 'Mia', age: 6, proudOf: 'Taught her brother to ride a bike', wish: 'a telescope', avoid: 'the puppy', from: 'Mum and Dad', language: 'en', calls: 3, minutes: 3, hours: 'day', zone: 'Asia/Taipei' };
 const invite: Invite = { ...order, id: 'abc', expiresAt: Date.now() + 1e9 };
 const form = { ...order, age: '6', grownUp: true };
 
@@ -21,6 +22,9 @@ test('an order is cleaned, and says which field is missing', () => {
   expect(checkOrder({ ...form, proudOf: '  ' })).toEqual({ ok: false, field: 'proudOf' });
   expect(checkOrder({ ...form, grownUp: 'on' })).toEqual({ ok: false, field: 'grownUp' });
   expect(checkOrder({ ...form, language: 'toString' })).toMatchObject({ order: { language: 'en' } });
+  // Limits nobody offered fall back to the form's own.
+  expect(checkOrder({ ...form, calls: 999, minutes: '60', hours: 'constructor', zone: 'Mars/Base' })).toMatchObject({ order: { calls: 3, minutes: 3, hours: 'day', zone: 'UTC' } });
+  expect(checkOrder({ ...form, calls: '5', minutes: '2', hours: 'any' })).toMatchObject({ order: { calls: 5, minutes: 2, hours: 'any', zone: 'Asia/Taipei' } });
   expect(checkOrder(null)).toEqual({ ok: false, field: 'name' });
   const long = checkOrder({ ...form, proudOf: 'a\n\u0000b'.repeat(400), name: '小美' });
   expect(long.ok && long.order.name).toBe('小美');
@@ -49,18 +53,27 @@ test('a link has one video: the same UUID each time, another for another link', 
 
 test('calls run out per link and per day; one that was never placed is given back', () => {
   let now = Date.UTC(2026, 11, 20);
-  const ledger = new Ledger(CALLS_PER_LINK + 1, () => now);
-  const far = now + 1e10;
-  for (let i = 0; i < CALLS_PER_LINK; i++) expect(ledger.take('a', far)).toBe('ok');
-  expect(ledger.take('a', far)).toBe('calls_used');
-  expect(ledger.take('b', far)).toBe('ok');
-  expect(ledger.take('c', far)).toBe('line_closed');
+  const ledger = new Ledger(3, () => now);
+  const link = (id: string, calls = 2) => ({ id, calls, expiresAt: now + 1e10 });
+  for (let i = 0; i < 2; i++) expect(ledger.take(link('a'))).toBe('ok');
+  expect(ledger.take(link('a'))).toBe('calls_used');
+  expect(ledger.take(link('b'))).toBe('ok');
+  expect(ledger.take(link('c'))).toBe('line_closed');
   ledger.giveBack('b');
   expect(ledger.used('b')).toBe(false);
-  expect(ledger.take('c', far)).toBe('ok');
+  expect(ledger.take(link('c'))).toBe('ok');
   now += 86_400_000;
-  expect(ledger.take('d', far)).toBe('ok');
-  expect(ledger.take('a', far)).toBe('calls_used');
+  expect(ledger.take(link('d'))).toBe('ok');
+  expect(ledger.take(link('a'))).toBe('calls_used');
+});
+
+test('Santa picks up in the hours the grown-up chose, on their clock', () => {
+  const at = (iso: string, hours: 'day' | 'afternoon' | 'any') => lineOpen({ hours, zone: 'Asia/Taipei' }, new Date(iso));
+  expect(at('2026-12-20T00:00:00Z', 'day')).toBe(true);       // 8:00
+  expect(at('2026-12-19T23:59:00Z', 'day')).toBe(false);      // 7:59
+  expect(at('2026-12-20T12:00:00Z', 'day')).toBe(false);      // 20:00
+  expect(at('2026-12-20T06:00:00Z', 'afternoon')).toBe(false);
+  expect(at('2026-12-20T16:00:00Z', 'any')).toBe(true);       // midnight
 });
 
 test('the days to Christmas follow the calendar', () => {

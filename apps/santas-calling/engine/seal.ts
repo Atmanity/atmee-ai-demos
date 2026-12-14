@@ -1,29 +1,41 @@
-// Server only. An invite is sealed into its link (AES-256-GCM), so nothing
-// about a child is stored here: whoever holds the link holds the details, and
+// Server only. An invite is sealed into its link (AES-256-GCM), so the
+// form is not stored here: whoever holds the link holds the details, and
 // nobody can read or change them without the server's secret.
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import type { Invite, Order } from './types.ts';
 
 export const LINK_DAYS = 30;
-const keyOf = (secret: string) => createHash('sha256').update(`santas-calling:${secret}`).digest();
+// A key for each kind of link, so a child's link never opens the grown-up's page.
+const keyOf = (secret: string, kind: 'call' | 'parent') => createHash('sha256').update(`santas-calling:${kind}:${secret}`).digest();
 
-export function sealOrder(order: Order, secret: string, now = Date.now()): string {
-  const invite: Invite = { ...order, id: randomBytes(12).toString('hex'), expiresAt: now + LINK_DAYS * 86_400_000 };
+function seal(value: unknown, secret: string, kind: 'call' | 'parent'): string {
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', keyOf(secret), iv);
-  const body = Buffer.concat([cipher.update(JSON.stringify(invite), 'utf8'), cipher.final()]);
+  const cipher = createCipheriv('aes-256-gcm', keyOf(secret, kind), iv);
+  const body = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64url');
 }
 
-export type Opened = { ok: true; invite: Invite } | { ok: false; reason: 'bad_link' | 'link_expired' };
+export function sealOrder(order: Order, secret: string, now = Date.now()): string {
+  const invite: Invite = { ...order, id: randomBytes(12).toString('hex'), expiresAt: now + LINK_DAYS * 86_400_000 };
+  return seal(invite, secret, 'call');
+}
 
-export function openLink(token: unknown, secret: string, now = Date.now()): Opened {
+/** What the grown-up's own link carries. */
+export type ParentPass = Pick<Invite, 'id' | 'name' | 'calls' | 'expiresAt'>;
+export const sealParent = ({ id, name, calls, expiresAt }: Invite, secret: string) => seal({ id, name, calls, expiresAt }, secret, 'parent');
+
+export type Opened<T = Invite> = { ok: true; invite: T } | { ok: false; reason: 'bad_link' | 'link_expired' };
+
+export const openLink = (token: unknown, secret: string, now = Date.now()) => unseal<Invite>(token, secret, 'call', now);
+export const openParent = (token: unknown, secret: string, now = Date.now()) => unseal<ParentPass>(token, secret, 'parent', now);
+
+function unseal<T extends { expiresAt: number }>(token: unknown, secret: string, kind: 'call' | 'parent', now: number): Opened<T> {
   if (typeof token !== 'string' || token.length > 6000 || !/^[\w-]+$/.test(token)) return { ok: false, reason: 'bad_link' };
   try {
     const raw = Buffer.from(token, 'base64url');
-    const open = createDecipheriv('aes-256-gcm', keyOf(secret), raw.subarray(0, 12), { authTagLength: 16 });
+    const open = createDecipheriv('aes-256-gcm', keyOf(secret, kind), raw.subarray(0, 12), { authTagLength: 16 });
     open.setAuthTag(raw.subarray(12, 28));
-    const invite = JSON.parse(Buffer.concat([open.update(raw.subarray(28)), open.final()]).toString('utf8')) as Invite;
+    const invite = JSON.parse(Buffer.concat([open.update(raw.subarray(28)), open.final()]).toString('utf8')) as T;
     return invite.expiresAt > now ? { ok: true, invite } : { ok: false, reason: 'link_expired' };
   } catch {
     return { ok: false, reason: 'bad_link' };

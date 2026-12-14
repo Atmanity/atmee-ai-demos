@@ -1,11 +1,12 @@
-// The call: it rings, Santa answers, his tools put things on the screen, and
+// The call: the child rings, Santa picks up, his tools put things on the screen, and
 // it ends with something to keep.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HangUpIcon, HostVideo, MicIcon, MicOffIcon, SendIcon, clock, useAvatar, useToolNet, type ToolCall } from '../../../src/kit/index.ts';
 import { seasonOf } from '../engine/christmas.ts';
-import { addWish, callState, FAREWELL_AT, farewell, mustDo, opening, said } from '../engine/director.ts';
+import { addWish, callState, FAREWELL_AT, farewell, GOODBYE_BY, mustDo, opening, QUIET_MS, said } from '../engine/director.ts';
+import { HOURS } from '../engine/limits.ts';
 import santa from '../host/portrait.jpg';
-import type { OpenedCall } from './api.ts';
+import { post, type OpenedCall } from './api.ts';
 import { Keepsake } from './Keepsake.tsx';
 import { Snow } from './Snow.tsx';
 import { WORDS } from './words.ts';
@@ -13,7 +14,7 @@ import { WORDS } from './words.ts';
 const BUSY_RETRY_S = 20;
 const SNOW_MS = 30_000;
 
-export function Call({ opened, onAnother }: { opened: OpenedCall; onAnother: () => void }) {
+export function Call({ opened }: { opened: OpenedCall }) {
   const { invite, callId } = opened;
   const w = WORDS[invite.language];
   const [season] = useState(() => seasonOf(new Date()));
@@ -23,7 +24,7 @@ export function Call({ opened, onAnother }: { opened: OpenedCall; onAnother: () 
   const [wishes, setWishes] = useState<string[]>([]);
   const wishesRef = useRef(wishes);
   const [talked, setTalked] = useState(false);
-  const [declined, setDeclined] = useState(false);
+  const [left, setLeft] = useState(opened.callsLeft);
   const [text, setText] = useState('');
   const withMic = useRef(true);
   const snowTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -58,7 +59,7 @@ export function Call({ opened, onAnother }: { opened: OpenedCall; onAnother: () 
   const avatar = useAvatar(`santas-calling/calls/${callId}`, {
     onToolCall: net.watch(onToolCall),
     onUserSaid: (heard) => net.heard(heard),
-    onLive: () => setTalked(true),
+    onLive: () => { setTalked(true); setLeft((n) => Math.max(0, n - 1)); },
   });
   const avatarRef = useRef(avatar);
   avatarRef.current = avatar;
@@ -68,7 +69,7 @@ export function Call({ opened, onAnother }: { opened: OpenedCall; onAnother: () 
   // Who he is talking to, and what is on their screen, as it changes.
   useEffect(() => { avatar.state(callState(invite, wishes, season)); }, [wishes]);
 
-  const answer = useCallback((mic: boolean) => {
+  const ring = useCallback((mic: boolean) => {
     withMic.current = mic;
     wishesRef.current = [];
     setWishes([]);
@@ -78,6 +79,16 @@ export function Call({ opened, onAnother }: { opened: OpenedCall; onAnother: () 
     void avatarRef.current.start({ mic });
   }, []);
   useEffect(() => { if (phase === 'starting') avatarRef.current.event(opening(invite), 60); }, [phase]);
+
+  // The grown-up's page gets the call as it goes, so a page closed halfway loses little.
+  const { lines } = avatar;
+  useEffect(() => {
+    if (!talked || !lines.length) return;
+    const id = setTimeout(() => {
+      void post(`/calls/${callId}/note`, { wishes, lines: lines.map((l) => ({ who: l.who === 'avatar' ? 'santa' : 'child', text: l.text })) }).catch(() => {});
+    }, live ? 800 : 0);
+    return () => clearTimeout(id);
+  }, [talked, live, lines, wishes]);
 
   // Time to say goodbye, once a call; at nought the page hangs up itself, so it ends as a call that finished.
   const saidFarewell = useRef(false);
@@ -91,6 +102,14 @@ export function Call({ opened, onAnother }: { opened: OpenedCall; onAnother: () 
     if (secondsLeft <= 1) void avatarRef.current.end();
   }, [live, secondsLeft]);
 
+  // Goodbye said and nobody talking: hang up, a little before the clock would.
+  const closing = live && secondsLeft !== null && secondsLeft <= GOODBYE_BY;
+  useEffect(() => {
+    if (!closing || avatar.speaking || avatar.heard) return;
+    const id = setTimeout(() => void avatarRef.current.end(), QUIET_MS);
+    return () => clearTimeout(id);
+  }, [closing, avatar.speaking, avatar.heard, avatar.lines.length]);
+
   // One Santa, one call at a time: whoever rings while he is talking waits here and is put through.
   const busy = phase === 'failed' && (errorCode === 'avatar_busy' || errorCode === 'concurrent_session_limit');
   const [retryIn, setRetryIn] = useState(BUSY_RETRY_S);
@@ -102,32 +121,33 @@ export function Call({ opened, onAnother }: { opened: OpenedCall; onAnother: () 
       setRetryIn(--left);
       if (left > 0) return;
       clearInterval(id);
-      answer(withMic.current);
+      ring(withMic.current);
     }, 1000);
     return () => clearInterval(id);
   }, [busy]);
 
-  if (declined) return <main className="sc-notice"><h1>{w.calling}</h1><button type="button" className="sc-button" onClick={() => setDeclined(false)}>{w.callAgain}</button></main>;
-
   if (phase === 'idle') {
+    const away = !left ? [w.used, w.usedDetail] : !opened.lineOpen ? [w.resting, w.restingDetail(HOURS[invite.hours][0])] : null;
     return (
-      <main className="sc-ring">
+      <main className="sc-ring" data-away={!!away}>
         <Snow />
         <img className="sc-ring-face" src={santa} alt="" width={448} height={576} />
-        <h1>{w.calling} <span>{w.forName(invite.name)}</span></h1>
-        <p className="sc-ring-from">{w.from}</p>
-        <div className="sc-ring-actions">
-          <button type="button" className="sc-answer" onClick={() => answer(true)}>{w.answer}</button>
-          <button type="button" className="sc-text" onClick={() => answer(false)}>{w.answerTyping}</button>
-          <button type="button" className="sc-text" onClick={() => setDeclined(true)}>{w.decline}</button>
-        </div>
+        <h1>{away ? away[0] : w.hello(invite.name)}</h1>
+        <p className="sc-ring-from">{away ? away[1] : w.invite}</p>
+        {!away && (
+          <div className="sc-ring-actions">
+            <button type="button" className="sc-answer" onClick={() => ring(true)}><PhoneIcon />{w.ring}</button>
+            <p>{w.left(left)}</p>
+            <button type="button" className="sc-text" onClick={() => ring(false)}>{w.ringTyping}</button>
+          </div>
+        )}
         <p className="sc-fine">{w.grownUp}</p>
       </main>
     );
   }
 
   if (phase === 'ended' && talked) {
-    return <><Snow heavy /><Keepsake callId={callId} invite={invite} wishes={wishes} words={w} onAgain={() => answer(withMic.current)} onAnother={onAnother} /></>;
+    return <><Snow heavy /><Keepsake callId={callId} invite={invite} wishes={wishes} words={w} onAgain={left > 0 ? () => ring(withMic.current) : undefined} /></>;
   }
 
   const send = () => { const t = text.trim(); if (t && live) { avatar.say(t); setText(''); } };
@@ -137,7 +157,7 @@ export function Call({ opened, onAnother }: { opened: OpenedCall; onAnother: () 
       {snowing && <Snow heavy />}
       <div className="sc-stage">
         <HostVideo avatar={avatar} name={w.calling} poster={santa} className="sc-video">
-          {!live && <Status phase={phase} code={errorCode} busy={busy} retryIn={retryIn} words={w} mic={withMic.current} onAgain={() => answer(withMic.current)} />}
+          {!live && <Status phase={phase} code={errorCode} busy={busy} retryIn={retryIn} from={HOURS[invite.hours][0]} words={w} mic={withMic.current} onAgain={() => ring(withMic.current)} />}
           {live && avatar.audioBlocked && <button type="button" className="sc-hear" onClick={avatar.resumeAudio}>{w.tapToHear}</button>}
         </HostVideo>
         {live && (
@@ -179,8 +199,8 @@ export function Call({ opened, onAnother }: { opened: OpenedCall; onAnother: () 
   );
 }
 
-function Status({ phase, code, busy, retryIn, words: w, mic, onAgain }: {
-  phase: string; code?: string; busy: boolean; retryIn: number; words: (typeof WORDS)['en']; mic: boolean; onAgain: () => void;
+function Status({ phase, code, busy, retryIn, from, words: w, mic, onAgain }: {
+  phase: string; code?: string; busy: boolean; retryIn: number; from: number; words: (typeof WORDS)['en']; mic: boolean; onAgain: () => void;
 }) {
   const [step, setStep] = useState(0);
   useEffect(() => {
@@ -190,6 +210,7 @@ function Status({ phase, code, busy, retryIn, words: w, mic, onAgain }: {
   const over = phase === 'failed' || phase === 'ended';
   const [title, detail] = busy ? [w.busy, w.busyDetail(retryIn)]
     : code === 'calls_used' ? [w.used, w.usedDetail]
+    : code === 'line_resting' ? [w.resting, w.restingDetail(from)]
     : code === 'line_closed' || code === 'insufficient_credits' || code === 'api_key_spend_cap_reached' ? [w.closed, w.closedDetail]
     : over ? [w.failed, w.failedDetail]
     : [w.placing[step], mic ? w.mic : ''];
@@ -203,6 +224,10 @@ function Status({ phase, code, busy, retryIn, words: w, mic, onAgain }: {
     </div>
   );
 }
+
+const PhoneIcon = () => (
+  <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02z" /></svg>
+);
 
 const Sleigh = () => (
   <svg viewBox="0 0 260 70" aria-hidden="true">

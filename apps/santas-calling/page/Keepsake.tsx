@@ -8,8 +8,8 @@ import type { Words } from './words.ts';
 const POLL_MS = 5000;
 const GIVE_UP_MS = 8 * 60_000;
 
-export function Keepsake({ callId, invite, wishes, words: w, onAgain, onAnother }: {
-  callId: string; invite: Invite; wishes: string[]; words: Words; onAgain: () => void; onAnother: () => void;
+export function Keepsake({ callId, invite, wishes, words: w, onAgain }: {
+  callId: string; invite: Invite; wishes: string[]; words: Words; onAgain?: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [clip, setClip] = useState<'none' | 'making' | 'ready' | 'failed'>('none');
@@ -71,10 +71,7 @@ export function Keepsake({ callId, invite, wishes, words: w, onAgain, onAnother 
         </section>
       </div>
       {wishes.length > 0 && <section className="sc-paper"><h2>{w.wishes}</h2><ol className="sc-wishes">{wishes.map((x) => <li key={x}>{x}</li>)}</ol></section>}
-      <div className="sc-actions">
-        <button type="button" className="sc-text" onClick={onAgain}>{w.callAgain}</button>
-        <button type="button" className="sc-text" onClick={onAnother}>{w.another}</button>
-      </div>
+      {onAgain && <button type="button" className="sc-text" onClick={onAgain}>{w.callAgain}</button>}
     </main>
   );
 }

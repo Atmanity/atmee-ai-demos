@@ -1,5 +1,5 @@
 // Santa's Calling, the server's half. It seals an order into its link, opens
-// the link when the call is answered, and places that call. Santa lives on the
+// the link when the child rings, and places that call. Santa lives on the
 // production Avatar API while the rest of the site may run on another one, so
 // the app has its own key (SANTA_ATMEE_API_KEY) and its own session routes:
 // /calls/<id>/session in the shape the page kit expects.
@@ -7,10 +7,12 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import type { AppServer } from '../../server/app-server.ts';
-import { CALL_SECONDS, CLIP_PROMPT, CLIP_WORDS, INSTRUCTIONS, TOOLS } from './engine/director.ts';
+import { CLIP_PROMPT, CLIP_WORDS, INSTRUCTIONS, TOOLS } from './engine/director.ts';
 import { Ledger } from './engine/ledger.ts';
+import { lineOpen, MINUTES } from './engine/limits.ts';
+import { Notes, noteOf } from './engine/notes.ts';
 import { checkOrder } from './engine/order.ts';
-import { clipRequestId, openLink, sealOrder } from './engine/seal.ts';
+import { clipRequestId, openLink, openParent, sealOrder, sealParent } from './engine/seal.ts';
 import type { Invite } from './engine/types.ts';
 
 const ID = 'santas-calling';
@@ -20,9 +22,11 @@ const AVATAR = process.env.AVATAR_SANTAS_CALLING || (JSON.parse(readFileSync(`ap
 const SECRET = process.env.SANTA_LINK_SECRET || randomBytes(32).toString('hex');
 if (!process.env.SANTA_LINK_SECRET) console.warn('[%s] SANTA_LINK_SECRET is not set: links stop working when this server restarts', ID);
 
+const LONGEST = Math.max(...MINUTES) * 60;
 const ledger = new Ledger(Number(process.env.SANTA_DAILY_CALLS) || 100);
 
-interface Call { invite: Invite; at: number; sessions: Set<string> }
+interface Call { invite: Invite; at: number; sessions: Set<string>; last?: string }
+const notes = new Notes();
 const calls = new Map<string, Call>();
 const live = new Set<string>();
 
@@ -48,27 +52,29 @@ async function endCall(sessionId: string) {
 
 const app: AppServer = {
   id: ID,
-  title: 'Santa\'s Calling',
-  tagline: 'A video call from the North Pole, made for one person.',
+  title: 'Call Santa',
+  tagline: 'A child rings the North Pole, and Santa picks up knowing who they are.',
   brand: { color: '#8f1d1a', ink: '#fbf3e1' },
-  maxSeconds: CALL_SECONDS,
+  maxSeconds: LONGEST,
   ownSessions: true,
   appTools: { instructions: INSTRUCTIONS, tools: TOOLS },
   routes(router) {
     router.post('/orders', (req, res) => {
       const checked = checkOrder(req.body);
       if (!checked.ok) return void res.status(400).json({ error: 'incomplete', field: checked.field });
-      res.status(201).json({ token: sealOrder(checked.order, SECRET) });
+      const token = sealOrder(checked.order, SECRET);
+      const opened = openLink(token, SECRET);
+      res.status(201).json({ token, parentToken: opened.ok ? sealParent(opened.invite, SECRET) : '' });
     });
 
-    // Opening a link costs nothing: it shows who is calling. Only answering does.
+    // Opening a link costs nothing: it shows the button. Only ringing does.
     router.post('/calls', (req, res) => {
       const opened = openLink(req.body?.token, SECRET);
       if (!opened.ok) return void res.status(opened.reason === 'bad_link' ? 404 : 410).json({ error: opened.reason });
       for (const [id, call] of calls) if (Date.now() - call.at > 6 * 3600_000) calls.delete(id);
       const id = randomBytes(12).toString('hex');
       calls.set(id, { invite: opened.invite, at: Date.now(), sessions: new Set() });
-      res.status(201).json({ callId: id, invite: opened.invite, callsLeft: ledger.left(opened.invite.id) });
+      res.status(201).json({ callId: id, invite: opened.invite, callsLeft: ledger.left(opened.invite), lineOpen: lineOpen(opened.invite) });
     });
 
     router.post('/calls/:call/session', async (req, res) => {
@@ -76,7 +82,8 @@ const app: AppServer = {
       if (!call) return void res.status(404).json({ error: 'bad_link' });
       if (!KEY || !AVATAR) return void res.status(503).json({ error: 'no_avatar' });
       const { invite } = call;
-      const taken = ledger.take(invite.id, invite.expiresAt);
+      if (!lineOpen(invite)) return void res.status(403).json({ error: 'line_resting' });
+      const taken = ledger.take(invite);
       if (taken !== 'ok') return void res.status(403).json({ error: taken });
       // A page closed while Santa is on his way can neither join the call nor end it: it is ended here.
       let gone = false;
@@ -84,7 +91,7 @@ const app: AppServer = {
       let placed = false;
       try {
         const r = await api('POST', '/v1/session', {
-          avatarId: AVATAR, maxDurationSeconds: CALL_SECONDS, language: invite.language, welcome: false,
+          avatarId: AVATAR, maxDurationSeconds: invite.minutes * 60, language: invite.language, welcome: false,
           metadata: { app: ID }, appTools: app.appTools,
         });
         if (r.status !== 201) {
@@ -94,11 +101,12 @@ const app: AppServer = {
         const { sessionId, serverUrl, userToken, actualDurationSeconds } = r.json;
         placed = !gone;
         live.add(sessionId);
-        setTimeout(() => live.delete(sessionId), (CALL_SECONDS + 120) * 1000).unref();
+        setTimeout(() => live.delete(sessionId), (LONGEST + 120) * 1000).unref();
         if (gone) return void await endCall(sessionId);
         call.sessions.add(sessionId);
+        call.last = sessionId;
         console.log('[%s] session %s', ID, sessionId);
-        res.status(201).json({ sessionId, serverUrl, userToken, maxSeconds: actualDurationSeconds ?? CALL_SECONDS });
+        res.status(201).json({ sessionId, serverUrl, userToken, maxSeconds: actualDurationSeconds ?? invite.minutes * 60 });
       } finally {
         if (!placed) ledger.giveBack(invite.id);
       }
@@ -108,6 +116,29 @@ const app: AppServer = {
       if (!calls.get(req.params.call)?.sessions.has(req.params.session)) return void res.status(404).json({ error: 'not_found' });
       const r = await endCall(req.params.session);
       res.status(r.status).json(r.json);
+    });
+
+    // What was said and wished for, for the grown-up's page. The room has no feed to the server, so the child's page sends it.
+    router.post('/calls/:call/note', (req, res) => {
+      const call = calls.get(req.params.call);
+      if (!call?.last) return void res.status(404).json({ error: 'not_found' });
+      notes.save(call.invite, call.last, noteOf(req.body));
+      res.json({});
+    });
+
+    router.post('/parent', (req, res) => {
+      const opened = openParent(req.body?.token, SECRET);
+      if (!opened.ok) return void res.status(opened.reason === 'bad_link' ? 404 : 410).json({ error: opened.reason });
+      const { id, name } = opened.invite;
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ name, callsLeft: ledger.left(opened.invite), calls: notes.of(id) });
+    });
+
+    router.post('/parent/delete', (req, res) => {
+      const opened = openParent(req.body?.token, SECRET);
+      if (!opened.ok) return void res.status(404).json({ error: opened.reason });
+      notes.forget(opened.invite.id);
+      res.json({});
     });
 
     // Santa's video to keep: one per link, after a call. A render can outlast the request
