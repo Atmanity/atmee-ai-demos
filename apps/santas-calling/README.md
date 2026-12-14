@@ -26,7 +26,7 @@ grown-up's page ────POST /parent ────────────▶
 | His hello | The session starts with `welcome: false` and an opening `event`, so he answers the phone to this child by name. |
 | The call room | Mobile first: Santa fills the screen, both sides' words run under him as they are said, and the one button is hang up. Nothing to type; if the microphone is off, the child is told so and can turn it on. On a wider screen it keeps a phone's shape. |
 | His one tool | `write_wish` (`notify`): notes a wish silently, for the grown-up's page and the list after the call. |
-| The goodbye | At 60 s left an `event` asks him to finish, early enough for one more long question. Once he has said goodbye, a few quiet seconds end the call. |
+| The goodbye | At 60 s left the goodbye goes into his `state`, so his next reply is the goodbye even when the child never stops talking. An `event` alone was lost twice in live calls: it waits for a free floor and then expires. The call ends a few quiet seconds after he has said it. If time runs out mid-sentence he has up to 20 s more to finish. |
 | The grown-up's page | `engine/notes.ts`: the child's page sends the wishes and the transcript as the call goes on, since the room has no feed to the server. The child's screen says a grown-up can read it. |
 | Languages | English, Traditional Chinese and Japanese for the child's screens and the call. The grown-up's pages are in English. |
 | Safety | The guardrails in `avatar.json`: no promised presents, no personal questions, no secrets, no threats, a trusted grown-up when a child is in trouble, and no claim to be human when sincerely asked. |
@@ -46,7 +46,7 @@ its own sessions (`ownSessions`) with its own key.
 | `SANTA_ATMEE_BASE_URL` | Default `https://api.atmanity.us`. |
 | `AVATAR_SANTAS_CALLING` | Another avatar in place of the one in `avatar.json`. |
 
-A call costs up to 6 credits (3 minutes at 2 a minute) and the video 0.3 to 0.5.
+A call costs up to about 6.7 credits (3 minutes at 2 a minute, plus at most 20 s to finish) and the video 0.3 to 0.5.
 
 ## Limits
 
@@ -59,5 +59,5 @@ A call costs up to 6 credits (3 minutes at 2 a minute) and the video 0.3 to 0.5.
 - **Santa does not remember the last call.** Each one starts from the form.
 - **Nobody is alerted.** If a child says something worrying, Santa points them to a trusted
   grown-up and it is in the transcript, but the grown-up has to read it.
-- **He can still open with a filler.** Asked to promise a present he declines, but in the test of
-  14 December he began "Well, yes, indeed, oh, I never promise presents".
+- **He can still open with a filler.** Asked to promise a present he declines, but in two live
+  calls on 14 December he put a "yes" in front of it ("Ho ho ho, yes, yes, Oh, I never promise presents").

@@ -9,7 +9,7 @@ import { Readable } from 'node:stream';
 import type { AppServer } from '../../server/app-server.ts';
 import { CLIP_PROMPT, CLIP_WORDS, INSTRUCTIONS, TOOLS } from './engine/director.ts';
 import { Ledger } from './engine/ledger.ts';
-import { lineOpen, MINUTES } from './engine/limits.ts';
+import { GRACE_SECONDS, lineOpen, MINUTES } from './engine/limits.ts';
 import { Notes, noteOf } from './engine/notes.ts';
 import { checkOrder } from './engine/order.ts';
 import { clipRequestId, openLink, openParent, sealOrder, sealParent } from './engine/seal.ts';
@@ -22,7 +22,7 @@ const AVATAR = process.env.AVATAR_SANTAS_CALLING || (JSON.parse(readFileSync(`ap
 const SECRET = process.env.SANTA_LINK_SECRET || randomBytes(32).toString('hex');
 if (!process.env.SANTA_LINK_SECRET) console.warn('[%s] SANTA_LINK_SECRET is not set: links stop working when this server restarts', ID);
 
-const LONGEST = Math.max(...MINUTES) * 60;
+const LONGEST = Math.max(...MINUTES) * 60 + GRACE_SECONDS;
 const ledger = new Ledger(Number(process.env.SANTA_DAILY_CALLS) || 100);
 
 interface Call { invite: Invite; at: number; sessions: Set<string>; last?: string }
@@ -91,7 +91,7 @@ const app: AppServer = {
       let placed = false;
       try {
         const r = await api('POST', '/v1/session', {
-          avatarId: AVATAR, maxDurationSeconds: invite.minutes * 60, language: invite.language, welcome: false,
+          avatarId: AVATAR, maxDurationSeconds: invite.minutes * 60 + GRACE_SECONDS, language: invite.language, welcome: false,
           metadata: { app: ID }, appTools: app.appTools,
         });
         if (r.status !== 201) {
@@ -106,7 +106,7 @@ const app: AppServer = {
         call.sessions.add(sessionId);
         call.last = sessionId;
         console.log('[%s] session %s', ID, sessionId);
-        res.status(201).json({ sessionId, serverUrl, userToken, maxSeconds: actualDurationSeconds ?? invite.minutes * 60 });
+        res.status(201).json({ sessionId, serverUrl, userToken, maxSeconds: actualDurationSeconds ?? invite.minutes * 60 + GRACE_SECONDS });
       } finally {
         if (!placed) ledger.giveBack(invite.id);
       }

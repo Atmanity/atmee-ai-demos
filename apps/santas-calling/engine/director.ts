@@ -22,7 +22,7 @@ export const TOOLS: AppTool[] = [
 const quoted = (text: string) => `"${text.replace(/"/g, '\'')}"`;
 
 /** Who Santa is talking to, and what he has noted. */
-export function callState(invite: Invite, wishes: string[], season: Season): string {
+export function callState(invite: Invite, wishes: string[], season: Season, leaving = false): string {
   const child = invite.age !== null && invite.age < 13;
   return [
     `${invite.name}${invite.age === null ? '' : `, who is ${invite.age},`} has rung you and you are on the call. ${child ? 'Talk to them as a kind grandfather talks to a child that age, in simple words.' : 'Talk to them warmly, with a twinkle.'} Use their name now and then.`,
@@ -34,6 +34,7 @@ export function callState(invite: Invite, wishes: string[], season: Season): str
     invite.avoid && `Steer clear of this, and do not say you were asked to: ${quoted(invite.avoid)}.`,
     `Wishes in your notebook from this call: ${wishes.length ? wishes.map(quoted).join(', ') : 'none yet'}.`,
     seasonWords(season),
+    leaving && `The call is ending NOW: the sleigh bells are ringing and the elves need you. Your very next reply is your goodbye, whatever ${invite.name} has just said: react to it in a few words, then wish ${invite.name} a merry Christmas and say goodbye, in two short sentences. Ask nothing, and start no new subject. Once you have said goodbye, only answer a goodbye with "Bye bye!".`,
   ].filter(Boolean).join('\n');
 }
 

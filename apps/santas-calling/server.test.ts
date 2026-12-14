@@ -61,7 +61,7 @@ test('opening a link spends nothing; answering starts Santa in its language, wit
   const r = await post(`/calls/${callId}/session`);
   expect(r.status).toBe(201);
   expect(Object.keys(r.json).sort()).toEqual(['maxSeconds', 'serverUrl', 'sessionId', 'userToken']);
-  expect(asked[0].body).toMatchObject({ avatarId: 'santa-avatar', language: 'ja', welcome: false, maxDurationSeconds: 180 });
+  expect(asked[0].body).toMatchObject({ avatarId: 'santa-avatar', language: 'ja', welcome: false, maxDurationSeconds: 200 });
   expect(asked[0].headers['X-Api-Key']).toBe('prod-key');
   // Nothing about the person goes into the session's stored metadata.
   expect(JSON.stringify(asked[0].body)).not.toMatch(/Mia|brother/);
@@ -88,7 +88,7 @@ test('three calls a link, however often it is opened; a busy Santa does not use 
 test('the grown-up\'s limits hold on the server: calls, minutes and hours', async () => {
   const one = await ring({ calls: 1, minutes: 2 });
   expect((await post(`/calls/${one.callId}/session`)).status).toBe(201);
-  expect(asked[0].body.maxDurationSeconds).toBe(120);
+  expect(asked[0].body.maxDurationSeconds).toBe(140);
   expect((await post(`/calls/${one.callId}/session`)).json).toEqual({ error: 'calls_used' });
   expect((await post('/calls', { token: one.token })).json.callsLeft).toBe(0);
   vi.setSystemTime(new Date('2026-12-20T22:00:00Z'));

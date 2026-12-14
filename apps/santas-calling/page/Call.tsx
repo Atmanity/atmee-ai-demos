@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { HangUpIcon, HostVideo, useAvatar, type Avatar, type ToolCall } from '../../../src/kit/index.ts';
 import { seasonOf } from '../engine/christmas.ts';
 import { addWish, callState, FAREWELL_AT, farewell, opening, QUIET_MS, saidGoodbye } from '../engine/director.ts';
-import { HOURS } from '../engine/limits.ts';
+import { GRACE_SECONDS, HOURS } from '../engine/limits.ts';
 import santa from '../host/portrait.jpg';
 import { post, type OpenedCall } from './api.ts';
 import { Keepsake } from './Keepsake.tsx';
@@ -39,8 +39,14 @@ export function Call({ opened }: { opened: OpenedCall }) {
   const { phase, errorCode, secondsLeft } = avatar;
   const live = phase === 'live';
 
+  // The time the child has; what is left after it is only for a sentence he is in the middle of.
+  const timeLeft = secondsLeft === null ? null : secondsLeft - GRACE_SECONDS;
+  // Time to say goodbye. It is part of what he knows, so his next reply is the goodbye even when the
+  // child never stops talking; the event is for a child who has gone quiet (it waits for a free floor).
+  const leaving = live && timeLeft !== null && timeLeft <= FAREWELL_AT;
+
   // Who he is talking to, and what he has noted, as it changes.
-  useEffect(() => { avatar.state(callState(invite, wishes, season)); }, [wishes]);
+  useEffect(() => { avatar.state(callState(invite, wishes, season, leaving)); }, [wishes, leaving]);
 
   const ring = useCallback(() => {
     wishesRef.current = [];
@@ -59,22 +65,20 @@ export function Call({ opened }: { opened: OpenedCall }) {
     return () => clearTimeout(id);
   }, [talked, live, lines, wishes]);
 
-  // Time to say goodbye, once a call; at nought the page hangs up itself, so it ends as a call that finished.
-  const saidFarewell = useRef(false);
   const linesBefore = useRef(0);
-  useEffect(() => { if (phase === 'starting') saidFarewell.current = false; }, [phase]);
   useEffect(() => {
-    if (!live || secondsLeft === null) return;
-    if (secondsLeft <= FAREWELL_AT && !saidFarewell.current) {
-      saidFarewell.current = true;
-      linesBefore.current = avatarRef.current.lines.length;
-      avatarRef.current.event(farewell(invite), 45);
-    }
-    if (secondsLeft <= 1) void avatarRef.current.end();
-  }, [live, secondsLeft]);
+    if (!leaving) return;
+    linesBefore.current = avatarRef.current.lines.length;
+    avatarRef.current.event(farewell(invite), 45);
+  }, [leaving]);
+  // Time is up: hang up between his sentences, or when the line itself runs out.
+  const { speaking } = avatar;
+  useEffect(() => {
+    if (live && timeLeft !== null && ((timeLeft <= 1 && !speaking) || timeLeft <= 1 - GRACE_SECONDS)) void avatarRef.current.end();
+  }, [live, timeLeft, speaking]);
 
   // Goodbye said and nobody talking: hang up, before the clock would.
-  const closing = live && saidFarewell.current && lines.slice(linesBefore.current).some((l) => l.who === 'avatar' && saidGoodbye(l.text));
+  const closing = leaving && lines.slice(linesBefore.current).some((l) => l.who === 'avatar' && saidGoodbye(l.text));
   useEffect(() => {
     if (!closing || avatar.speaking || avatar.heard) return;
     const id = setTimeout(() => void avatarRef.current.end(), QUIET_MS);

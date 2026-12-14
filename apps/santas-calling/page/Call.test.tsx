@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { AvatarHandlers } from '../../../src/kit/index.ts';
 import { FAREWELL_AT, QUIET_MS } from '../engine/director.ts';
+import { GRACE_SECONDS } from '../engine/limits.ts';
 import type { OpenedCall } from './api.ts';
 
 const fake = vi.hoisted(() => ({ handlers: {} as AvatarHandlers, phase: 'idle', errorCode: undefined as string | undefined, speaking: false, micOn: true, heard: '', caption: '', secondsLeft: 180, lines: [] as { id: number; who: string; text: string }[], states: [] as string[], events: [] as string[], starts: 0, ends: 0 }));
@@ -75,24 +76,33 @@ test('a child Santa cannot hear is told so, with the way to fix it', () => {
   expect(screen.getByRole('button', { name: /can't hear you yet/ })).toBeTruthy();
 });
 
-test('he is told once to say goodbye, and the call ends soon after he has', () => {
-  fake.phase = 'live';
+test('time to go: his very next reply is the goodbye, and the call ends soon after he has said it', () => {
+  fake.phase = 'live'; fake.secondsLeft = FAREWELL_AT + GRACE_SECONDS + 1;
   const p = render(page());
-  for (fake.secondsLeft = FAREWELL_AT; fake.secondsLeft > 40; fake.secondsLeft--) p.rerender(page());
+  expect(fake.states.at(-1)).not.toContain('ending NOW');
+  for (; fake.secondsLeft > 55; fake.secondsLeft--) p.rerender(page());
+  // In what he knows, not only in an event: a child who never stops talking would outlast an event.
+  expect(fake.states.at(-1)).toContain('ending NOW');
   expect(fake.events.filter((e) => e.includes('time to go'))).toHaveLength(1);
   // A pause before he has said it is him thinking, not the end.
   fake.lines = [{ id: 1, who: 'avatar', text: 'Rudolph is very well!' }]; p.rerender(page());
   act(() => { vi.advanceTimersByTime(QUIET_MS * 2); });
   expect(fake.ends).toBe(0);
-  fake.lines = [...fake.lines, { id: 2, who: 'avatar', text: 'Merry Christmas, Emma, and goodbye!' }]; fake.speaking = true; p.rerender(page());
-  act(() => { vi.advanceTimersByTime(QUIET_MS * 2); });
-  expect(fake.ends).toBe(0);
-  fake.secondsLeft = 16; fake.speaking = false; p.rerender(page());
-  // The clock going on ticking does not put the hang-up off.
+  fake.lines = [...fake.lines, { id: 2, who: 'avatar', text: 'Merry Christmas, Emma, and goodbye!' }]; p.rerender(page());
   act(() => { vi.advanceTimersByTime(QUIET_MS / 2); });
-  fake.secondsLeft = 14; p.rerender(page());
+  fake.secondsLeft--; p.rerender(page());      // the clock ticking does not put it off
   act(() => { vi.advanceTimersByTime(QUIET_MS / 2); });
   expect(fake.ends).toBe(1);
+});
+
+test('when time is up he finishes his sentence first, but not for ever', () => {
+  fake.phase = 'live'; fake.speaking = true; fake.secondsLeft = GRACE_SECONDS - 5;
+  const p = render(page());
+  expect(fake.ends).toBe(0);
+  fake.speaking = false; p.rerender(page());
+  expect(fake.ends).toBe(1);
+  fake.speaking = true; fake.secondsLeft = 1; p.rerender(page());
+  expect(fake.ends).toBe(2);
 });
 
 test('a busy Santa is rung again by itself; a link with no calls left is not', () => {
