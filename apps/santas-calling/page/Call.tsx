@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HangUpIcon, HostVideo, MicIcon, MicOffIcon, SendIcon, clock, useAvatar, useToolNet, type ToolCall } from '../../../src/kit/index.ts';
 import { seasonOf } from '../engine/christmas.ts';
-import { addWish, callState, FAREWELL_AT, farewell, GOODBYE_BY, mustDo, opening, QUIET_MS, said } from '../engine/director.ts';
+import { addWish, callState, FAREWELL_AT, farewell, mustDo, opening, QUIET_MS, said, saidGoodbye } from '../engine/director.ts';
 import { HOURS } from '../engine/limits.ts';
 import santa from '../host/portrait.jpg';
 import { post, type OpenedCall } from './api.ts';
@@ -92,18 +92,20 @@ export function Call({ opened }: { opened: OpenedCall }) {
 
   // Time to say goodbye, once a call; at nought the page hangs up itself, so it ends as a call that finished.
   const saidFarewell = useRef(false);
+  const linesBefore = useRef(0);
   useEffect(() => { if (phase === 'starting') saidFarewell.current = false; }, [phase]);
   useEffect(() => {
     if (!live || secondsLeft === null) return;
     if (secondsLeft <= FAREWELL_AT && !saidFarewell.current) {
       saidFarewell.current = true;
-      avatarRef.current.event(farewell(invite), 25);
+      linesBefore.current = avatarRef.current.lines.length;
+      avatarRef.current.event(farewell(invite), 45);
     }
     if (secondsLeft <= 1) void avatarRef.current.end();
   }, [live, secondsLeft]);
 
-  // Goodbye said and nobody talking: hang up, a little before the clock would.
-  const closing = live && secondsLeft !== null && secondsLeft <= GOODBYE_BY;
+  // Goodbye said and nobody talking: hang up, before the clock would.
+  const closing = live && saidFarewell.current && lines.slice(linesBefore.current).some((l) => l.who === 'avatar' && saidGoodbye(l.text));
   useEffect(() => {
     if (!closing || avatar.speaking || avatar.heard) return;
     const id = setTimeout(() => void avatarRef.current.end(), QUIET_MS);

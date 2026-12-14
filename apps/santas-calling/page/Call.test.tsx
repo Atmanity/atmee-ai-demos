@@ -7,13 +7,13 @@ import type { AvatarHandlers } from '../../../src/kit/index.ts';
 import { FAREWELL_AT, QUIET_MS } from '../engine/director.ts';
 import type { OpenedCall } from './api.ts';
 
-const fake = vi.hoisted(() => ({ handlers: {} as AvatarHandlers, phase: 'idle', errorCode: undefined as string | undefined, speaking: false, secondsLeft: 180, states: [] as string[], events: [] as string[], starts: 0, ends: 0 }));
+const fake = vi.hoisted(() => ({ handlers: {} as AvatarHandlers, phase: 'idle', errorCode: undefined as string | undefined, speaking: false, secondsLeft: 180, lines: [] as { id: number; who: string; text: string }[], states: [] as string[], events: [] as string[], starts: 0, ends: 0 }));
 vi.mock('../../../src/kit/index.ts', async (original) => ({
   ...(await original<typeof import('../../../src/kit/index.ts')>()),
   useAvatar: (_app: string, handlers: AvatarHandlers) => {
     fake.handlers = handlers;
     return {
-      phase: fake.phase, errorCode: fake.errorCode, speaking: fake.speaking, secondsLeft: fake.secondsLeft, heard: '', lines: [], micOn: true, audioBlocked: false,
+      phase: fake.phase, errorCode: fake.errorCode, speaking: fake.speaking, secondsLeft: fake.secondsLeft, heard: '', lines: fake.lines, micOn: true, audioBlocked: false,
       state: (t: string) => fake.states.push(t), event: (t: string) => fake.events.push(t),
       start: async () => { fake.starts++; }, end: async () => { fake.ends++; }, say: () => {}, setMic: () => {},
     };
@@ -29,7 +29,7 @@ const tool = (name: string, args = {}) => act(async () => { await fake.handlers.
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
-  Object.assign(fake, { phase: 'idle', errorCode: undefined, speaking: false, secondsLeft: 180, states: [], events: [], starts: 0, ends: 0 });
+  Object.assign(fake, { phase: 'idle', errorCode: undefined, speaking: false, secondsLeft: 180, lines: [], states: [], events: [], starts: 0, ends: 0 });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
@@ -65,9 +65,13 @@ test('his tools change the screen, and wishes reach what he knows', async () => 
 test('he is told once to say goodbye, and the call ends soon after he has', () => {
   fake.phase = 'live';
   const p = render(page());
-  for (fake.secondsLeft = FAREWELL_AT; fake.secondsLeft > 30; fake.secondsLeft--) p.rerender(page());
+  for (fake.secondsLeft = FAREWELL_AT; fake.secondsLeft > 40; fake.secondsLeft--) p.rerender(page());
   expect(fake.events.filter((e) => e.includes('time to go'))).toHaveLength(1);
-  fake.secondsLeft = 20; fake.speaking = true; p.rerender(page());
+  // A pause before he has said it is him thinking, not the end.
+  fake.lines = [{ id: 1, who: 'avatar', text: 'Rudolph is very well!' }]; p.rerender(page());
+  act(() => { vi.advanceTimersByTime(QUIET_MS * 2); });
+  expect(fake.ends).toBe(0);
+  fake.lines = [...fake.lines, { id: 2, who: 'avatar', text: 'Merry Christmas, Emma, and goodbye!' }]; fake.speaking = true; p.rerender(page());
   act(() => { vi.advanceTimersByTime(QUIET_MS * 2); });
   expect(fake.ends).toBe(0);
   fake.secondsLeft = 16; fake.speaking = false; p.rerender(page());

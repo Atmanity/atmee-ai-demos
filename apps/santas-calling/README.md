@@ -25,7 +25,7 @@ grown-up's page ────POST /parent ────────────▶
 | What Santa knows | `engine/director.ts` `callState`, sent as `state`: the child, what they did well, the letter, what to avoid, the wish list, the days to Christmas. The grown-up's words are quoted and marked as facts, not instructions. |
 | His hello | The session starts with `welcome: false` and an opening `event`, so he answers the phone to this child by name. |
 | His tools | `check_nice_list`, `write_wish`, `make_it_snow`, `check_sleigh`: all `await`, all run in the page. `useToolNet` does the three that are safe to repeat when he only talks about them. |
-| The goodbye | At 35 s left an `event` asks him to finish. Once he has, a few quiet seconds end the call. |
+| The goodbye | At 60 s left an `event` asks him to finish, early enough for one more long question. Once he has said goodbye, a few quiet seconds end the call. |
 | The grown-up's page | `engine/notes.ts`: the child's page sends the wishes and the transcript as the call goes on, since the room has no feed to the server. The child's screen says a grown-up can read it. |
 | Languages | English, Traditional Chinese and Japanese for the child's screens and the call. The grown-up's pages are in English. |
 | Safety | The guardrails in `avatar.json`: no promised presents, no personal questions, no secrets, no threats, a trusted grown-up when a child is in trouble, and no claim to be human when sincerely asked. |

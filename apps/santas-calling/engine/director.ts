@@ -3,8 +3,8 @@ import type { AppTool } from '../../../server/app-server.ts';
 import { seasonWords, type Season } from './christmas.ts';
 import { LANGUAGES, type Invite, type Language } from './types.ts';
 
-/** When Santa is told to wrap up, in seconds left. */
-export const FAREWELL_AT = 35;
+/** When Santa is told to wrap up, in seconds left: early enough for a long question, his answer and then the goodbye. */
+export const FAREWELL_AT = 60;
 
 export const INSTRUCTIONS = `One person has rung you, on a video call to your workshop. Their details are in your context. Their screen shows you and, beside you, things only your tools can put there.
 - "Am I on the Nice List?", "have I been good?", or once you have said hello and chatted a little: call check_nice_list, then tell them what it says.
@@ -50,7 +50,7 @@ export const opening = (invite: Invite) =>
   `${invite.name} has just rung you, and you pick up. Answer the phone: a soft "ho ho ho", their name, and how glad you are that they rang the North Pole${invite.from ? `. You can tell it was ${invite.from} who gave them your number` : ''}. Then ask what they would like to tell you. Two short sentences and the question.`;
 
 export const farewell = (invite: Invite) =>
-  `The sleigh bells are ringing and it is time to go: less than half a minute is left. Finish warmly now: tell ${invite.name} one thing you will remember about them from this call, wish them a merry Christmas and say goodbye. Ask nothing more.`;
+  `The sleigh bells are ringing and it is time to go. If they just asked you something, answer it in a few words. Then finish warmly now: tell ${invite.name} one thing you will remember about them from this call, wish them a merry Christmas and say goodbye. Ask nothing more.`;
 
 export const MAX_WISHES = 5;
 
@@ -64,8 +64,8 @@ export const said = {
   sleigh: (season: Season) => `On their screen: the sleigh and the reindeer. ${seasonWords(season)} Tell them in a sentence.`,
 };
 
-/** From here on, once he has said goodbye, a few quiet seconds end the call instead of leaving both sides waiting for the clock. */
-export const GOODBYE_BY = 22;
+/** Once he has been told to wrap up and has said goodbye, a few quiet seconds end the call instead of leaving both sides waiting for the clock. */
+export const saidGoodbye = (text: string) => /\b(good)?bye\b|merry christmas|再見|再见|掰掰|拜拜|聖誕快樂|さようなら|またね|バイバイ|メリークリスマス/i.test(text);
 export const QUIET_MS = 5000;
 
 /** The same wish said twice ("a red bike", "A red bike!") is one wish. */
