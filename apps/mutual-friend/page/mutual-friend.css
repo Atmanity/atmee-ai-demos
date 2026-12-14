@@ -1,0 +1,96 @@
+/* 小滿's living room: the sofa's moss, her sweater's brick, the lamp. The slips are the one handwritten thing. */
+:root {
+  --moss-pale: #d3dcc3; --moss: #56663a; --moss-deep: #262d1a; --brick: #a8371f; --brick-deep: #86290f; --lamp: #eeb357; --paper: #fffef8;
+  --hand: 'LXGW WenKai TC', 'Kaiti TC', serif;
+  --call-accent: var(--lamp); --call-radius: 6px; --call-bg: var(--moss-deep);
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--moss-pale); color: var(--moss-deep); font: 16px/1.6 'Noto Sans TC', system-ui, sans-serif; line-break: strict; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--brick); outline-offset: 2px; }
+.mf-go { display: inline-block; border: 0; border-radius: 4px; padding: 11px 24px; background: var(--brick); color: #fff; font-weight: 700; text-decoration: none; text-align: center; }
+.mf-go:hover { background: var(--brick-deep); }
+.mf-go:disabled { opacity: .5; cursor: default; }
+
+.mf-door { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.mf-door-face { width: 100%; height: 100%; max-height: 100vh; object-fit: cover; position: sticky; top: 0; }
+.mf-door-words { align-self: center; padding: 48px clamp(24px, 5vw, 80px); max-width: 620px; }
+.mf-door h1 { margin: 0 0 12px; font: 700 clamp(56px, 8vw, 104px)/1.05 var(--hand); color: var(--brick); }
+.mf-lead { margin: 0 0 28px; font-size: 20px; line-height: 1.7; }
+.mf-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.mf-form label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
+.mf-form input, .mf-copy input { width: 100%; min-width: 0; padding: 10px 12px; border: 1.5px solid var(--moss); border-radius: 4px; background: var(--paper); }
+.mf-form .mf-go { grid-column: 1 / -1; }
+.mf-problem { grid-column: 1 / -1; margin: 0; color: var(--brick-deep); font-weight: 600; }
+.mf-copy { display: flex; gap: 8px; margin-bottom: 18px; }
+.mf-copy button { flex: none; border: 1.5px solid var(--moss); border-radius: 4px; background: none; padding: 0 14px; font-weight: 600; }
+.mf-small { font-size: 14px; }
+.mf-promise { margin: 28px 0 0; padding: 18px 0 0 1.2em; border-top: 1.5px solid #a9b68f; font-size: 15px; }
+.mf-lost { min-height: 100%; display: grid; place-content: center; justify-items: center; text-align: center; padding: 24px; }
+
+.mf-room { height: 100%; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 14px 22px; padding: 18px 22px 10px; grid-template-areas: 'call desk' 'call talk' 'foot foot'; }
+.mf-call { grid-area: call; position: relative; min-height: 0; }
+.mf-video { height: 100%; }
+.mf-controls { position: absolute; z-index: 5; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 14px; }
+.mf-controls button { width: 48px; height: 48px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--paper); }
+.mf-controls .is-off { background: var(--lamp); }
+.mf-controls .is-end { background: var(--brick); color: #fff; }
+.mf-cover { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 10px; padding: 26px; color: #fff; background: linear-gradient(transparent 45%, rgba(24, 29, 15, .86)); text-align: center; }
+.mf-cover strong { font-size: 19px; }
+.mf-type { background: none; border: 0; color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+.mf-aside { font-size: 14px; opacity: .9; }
+
+.mf-desk { grid-area: desk; min-width: 0; }
+.mf-route { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-weight: 700; }
+.mf-thread { position: relative; flex: 1; height: 34px; background: linear-gradient(var(--moss), var(--moss)) center / 100% 1.5px no-repeat; }
+.mf-thread img { position: absolute; left: 50%; top: 0; width: 34px; height: 34px; margin-left: -17px; border-radius: 50%; object-fit: cover; object-position: 50% 12%; border: 2px solid var(--moss-pale); }
+.mf-thread i { position: absolute; z-index: 1; top: 10px; width: 22px; height: 14px; margin-left: -11px; background: var(--paper); border: 1.5px solid var(--brick); transition: left 1.1s cubic-bezier(.5, 0, .2, 1); }
+.is-none .mf-thread i { opacity: 0; left: 6%; }
+.is-mine .mf-thread i { left: 6%; }
+.is-sent .mf-thread i { left: 94%; }
+.is-theirs .mf-thread i { left: 6%; background: var(--lamp); }
+.mf-slip { background: var(--paper); padding: 12px 16px 14px; box-shadow: 0 1px 0 #a9b68f, 0 6px 14px -8px rgba(38, 45, 26, .5); }
+.mf-slip label, .mf-slip span { display: block; font-size: 13px; font-weight: 600; color: var(--moss); }
+.mf-slip textarea { display: block; width: 100%; margin: 4px 0 8px; padding: 0; border: 0; background: none; resize: none; font: 400 21px/1.55 var(--hand); }
+.mf-slip textarea:focus-visible { outline-offset: 6px; }
+.mf-slip p { margin: 2px 0 0; font: 400 19px/1.5 var(--hand); overflow-wrap: anywhere; }
+.mf-acts { display: flex; gap: 10px; }
+.mf-quiet { border: 0; background: none; padding: 0 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.mf-slips { list-style: none; margin: 0; padding: 0 2px 8px; display: grid; gap: 10px; max-height: 226px; overflow-y: auto; }
+.mf-slip.is-mine { margin-left: 34px; }
+.mf-slip.is-theirs { margin-right: 34px; }
+.mf-empty { margin: 0; color: #46532f; }
+.mf-notice { margin: 8px 0 0; font-weight: 600; color: var(--brick-deep); }
+
+.mf-talk { grid-area: talk; min-height: 0; display: flex; flex-direction: column; gap: 10px; border-top: 1.5px solid #a9b68f; padding-top: 12px; }
+.mf-talk ol { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.mf-talk li { max-width: 88%; }
+.mf-talk .is-user { align-self: flex-end; background: var(--moss); color: #fff; border-radius: 4px; padding: 5px 12px; }
+.mf-talk .is-avatar { align-self: flex-start; padding-left: 12px; border-left: 3px solid var(--brick); }
+.mf-talk .is-hearing { opacity: .7; }
+.mf-talk form { display: flex; gap: 8px; }
+.mf-talk input { flex: 1; min-width: 0; border: 1.5px solid #a9b68f; border-radius: 4px; background: var(--paper); padding: 8px 12px; }
+.mf-talk form button { width: 44px; border: 0; border-radius: 4px; background: var(--moss); color: #fff; display: grid; place-items: center; }
+.mf-talk form button:disabled { opacity: .45; }
+
+.mf-foot { grid-area: foot; display: flex; justify-content: space-between; gap: 16px; font-size: 13.5px; }
+.mf-foot button { flex: none; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
+.mf-help { position: absolute; z-index: 6; left: 14px; right: 14px; top: 14px; background: var(--paper); border-left: 6px solid var(--brick); padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+.mf-help strong { width: 100%; }
+.mf-help a { color: inherit; } .mf-help b { font-size: 20px; margin-right: 6px; }
+.mf-help button { margin-left: auto; border: 0; background: none; text-decoration: underline; }
+
+@media (max-width: 760px) {
+  .mf-door { grid-template-columns: 1fr; }
+  .mf-door-face { position: static; height: 44vh; object-position: 50% 15%; }
+  .mf-door-words { padding: 24px 20px 40px; }
+  .mf-room { height: 100dvh; grid-template-columns: minmax(0, 1fr); grid-template-rows: 36dvh auto minmax(0, 1fr) auto; grid-template-areas: 'call' 'desk' 'talk' 'foot'; gap: 10px; padding: 10px 12px 8px; }
+  .mf-video video, .mf-video .call-poster { object-position: 50% 18%; }
+  .mf-slip textarea { font-size: 19px; }
+  .mf-slips { max-height: 150px; }
+  .mf-cover { padding: 14px; gap: 7px; }
+  .mf-foot { font-size: 12.5px; align-items: flex-end; }
+}
+@media (prefers-reduced-motion: reduce) { .mf-thread i { transition: none; } }

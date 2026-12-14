@@ -182,6 +182,7 @@ Each was run live on staging; its README has the runs and what the API could not
 | app | product | what it is | README |
 |---|---|---|---|
 | guess-the-city | **Postmark** | one photo, three clues: guess the city with Marco | [apps/guess-the-city](apps/guess-the-city/README.md) |
+| mutual-friend | **轉圜** | a friend of two people who fell out: 小滿 talks to each alone and passes on only the note they press send on | [apps/mutual-friend](apps/mutual-friend/README.md) |
 | chess-opponent | **Kibitz** | chess with Sasha, a club player who plays her own moves and says why | [apps/chess-opponent](apps/chess-opponent/README.md) |
 | poker-table | **Blindside** | heads-up hold'em against Dex: say your move, he talks back | [apps/poker-table](apps/poker-table/README.md) |
 | stroke-tutor | **Hanshi** | stroke order with Ren, a calligraphy teacher who watches every stroke | [apps/stroke-tutor](apps/stroke-tutor/README.md) |
