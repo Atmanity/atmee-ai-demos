@@ -96,6 +96,7 @@ test('wishes are noted once, up to a page', () => {
 test('Santa\'s context fits the platform\'s limits at its longest', () => {
   const longest: Invite = { ...invite, name: 'N'.repeat(LIMITS.name), proudOf: 'p'.repeat(LIMITS.proudOf), wish: 'w'.repeat(LIMITS.wish), avoid: 'a'.repeat(LIMITS.avoid), from: 'f'.repeat(LIMITS.from) };
   expect(callState(longest, Array(MAX_WISHES).fill('w'.repeat(80)), { phase: 'before', days: 11 }).length).toBeLessThan(3858);
+  expect(callState(longest, Array(MAX_WISHES).fill('w'.repeat(80)), { phase: 'before', days: 11 }, true).length).toBeLessThan(3858);
   expect(INSTRUCTIONS.length).toBeLessThanOrEqual(4000);
   for (const t of TOOLS) expect(t.description.length).toBeLessThanOrEqual(500);
 });
