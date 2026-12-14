@@ -1,7 +1,7 @@
 // The live call. Everyone has a tile; an avatar's face and voice come from its
 // renderer, which publishes on behalf of the avatar's own participant.
 import { useEffect, useRef, useState } from 'react';
-import { Room, RoomEvent, Track, type Participant, type RemoteTrack } from 'livekit-client';
+import { Room, RoomEvent, Track, type Participant, type RemoteTrack, type VideoTrack } from 'livekit-client';
 import type { View } from '../engine/types.ts';
 import { api } from './api.ts';
 import { Portrait } from './Portrait.tsx';
@@ -11,7 +11,7 @@ interface Caption { who: string; text: string }
 
 export function Call({ view, memberKey, watch, onLeave }: { view: View; memberKey: string; watch: boolean; onLeave: () => void }) {
   const room = useRef<Room | null>(null);
-  const [videos, setVideos] = useState<Record<string, MediaStreamTrack>>({});
+  const [videos, setVideos] = useState<Record<string, VideoTrack>>({});
   const [speaking, setSpeaking] = useState<string[]>([]);
   const [here, setHere] = useState<string[]>([]);
   const [caption, setCaption] = useState<Caption | null>(null);
@@ -37,12 +37,13 @@ export function Call({ view, memberKey, watch, onLeave }: { view: View; memberKe
         const el = track.attach();
         sounds.set(track.sid!, el);
         document.body.append(el);
-      } else if (track.kind === Track.Kind.Video) setVideos((v) => ({ ...v, [owner(p)]: track.mediaStreamTrack }));
+      } else if (track.kind === Track.Kind.Video) setVideos((v) => ({ ...v, [owner(p)]: track as VideoTrack }));
       who();
     });
-    r.on(RoomEvent.TrackUnsubscribed, (track, _pub, p) => {
-      track.detach().forEach((el) => el.remove());
-      if (track.kind === Track.Kind.Video) setVideos(({ [owner(p)]: _, ...rest }) => rest);
+    r.on(RoomEvent.TrackUnsubscribed, (track) => {
+      if (track.kind === Track.Kind.Audio) track.detach().forEach((el) => el.remove());
+      // Its replacement may be here already: only this one goes.
+      if (track.kind === Track.Kind.Video) setVideos((v) => Object.fromEntries(Object.entries(v).filter(([, t]) => t !== track)));
     });
     r.on(RoomEvent.ParticipantConnected, who).on(RoomEvent.ParticipantDisconnected, who).on(RoomEvent.ParticipantAttributesChanged, who);
     r.on(RoomEvent.ActiveSpeakersChanged, (ps) => setSpeaking(ps.map(owner)));
@@ -73,7 +74,7 @@ export function Call({ view, memberKey, watch, onLeave }: { view: View; memberKe
     if (what === 'mic') { await me.setMicrophoneEnabled(!mic).then(() => setMic(!mic), () => setProblem('Your microphone is blocked.')); return; }
     await me.setCameraEnabled(!cam).then(() => {
       setCam(!cam);
-      const track = me.getTrackPublication(Track.Source.Camera)?.track?.mediaStreamTrack;
+      const track = me.getTrackPublication(Track.Source.Camera)?.videoTrack;
       setVideos(({ [view.me.name]: _, ...rest }) => (!cam && track ? { ...rest, [view.me.name]: track } : rest));
     }, () => setProblem('Your camera is blocked.'));
   };
@@ -86,7 +87,8 @@ export function Call({ view, memberKey, watch, onLeave }: { view: View; memberKe
       <div className="ic-tiles" data-count={tiles.length}>
         {tiles.map((m) => (
           <figure key={m.id} className={`${speaking.includes(m.name) ? 'is-speaking' : ''} ${m.avatar ? 'is-avatar' : ''}`}>
-            {videos[m.name] ? <Video track={videos[m.name]} /> : <Portrait {...m} />}
+            <Portrait {...m} />
+            {videos[m.name] && <Video track={videos[m.name]} />}
             <figcaption>{m.name}{m.avatar && <span>avatar</span>}</figcaption>
           </figure>
         ))}
@@ -104,8 +106,24 @@ export function Call({ view, memberKey, watch, onLeave }: { view: View; memberKe
   );
 }
 
-function Video({ track }: { track: MediaStreamTrack }) {
+/** A live picture, over the portrait: shown only while frames come, so a gap is never a black tile. */
+const STALLED_MS = 1500;
+function Video({ track }: { track: VideoTrack }) {
   const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => { if (ref.current) ref.current.srcObject = new MediaStream([track]); }, [track]);
-  return <video ref={ref} autoPlay playsInline muted />;
+  const [moving, setMoving] = useState(false);
+  useEffect(() => {
+    const el = ref.current!;
+    track.attach(el);
+    let frames = -1;
+    let since = 0;
+    const id = setInterval(() => {
+      const now = el.getVideoPlaybackQuality().totalVideoFrames;
+      if (now !== frames) since = performance.now();
+      const was = frames;
+      frames = now;
+      setMoving(now > 0 && was >= 0 && !track.mediaStreamTrack.muted && performance.now() - since < STALLED_MS);
+    }, 200);
+    return () => { clearInterval(id); track.detach(el); };
+  }, [track]);
+  return <video ref={ref} className={moving ? 'is-moving' : ''} autoPlay playsInline muted />;
 }
