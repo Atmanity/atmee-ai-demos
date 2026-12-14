@@ -1,8 +1,7 @@
 import { expect, test } from 'vitest';
-import { WORDS } from '../page/words.ts';
 import { wrap } from '../page/certificate.ts';
 import { seasonOf } from './christmas.ts';
-import { addWish, callState, CLIP_WORDS, INSTRUCTIONS, MAX_WISHES, mustDo, TOOLS } from './director.ts';
+import { addWish, callState, CLIP_WORDS, INSTRUCTIONS, MAX_WISHES, saidGoodbye, TOOLS } from './director.ts';
 import { Ledger } from './ledger.ts';
 import { lineOpen } from './limits.ts';
 import { checkOrder, LIMITS } from './order.ts';
@@ -85,14 +84,12 @@ test('the days to Christmas follow the calendar', () => {
   expect(seasonOf(new Date(2027, 0, 1))).toEqual({ phase: 'before', days: 358 });
 });
 
-test('wishes are written once, up to a page', () => {
+test('wishes are noted once, up to a page', () => {
   let wishes: string[] = [];
-  const add = (w: unknown) => { const r = addWish(wishes, w); wishes = r.wishes; return r.result; };
-  expect(add('a red bike')).toMatch(/^Written down/);
-  expect(add('A red bike!')).toMatch(/^Already there/);
-  expect(add(undefined)).toMatch(/^Not written/);
-  for (let i = 0; wishes.length < MAX_WISHES; i++) add(`wish ${i}`);
-  expect(add('one more')).toMatch(/^Not written: the page is full/);
+  const add = (w: unknown) => { wishes = addWish(wishes, w); };
+  add('a red bike'); add('A red bike!'); add(undefined);
+  expect(wishes).toEqual(['a red bike']);
+  for (let i = 0; i < 9; i++) add(`wish ${i}`);
   expect(wishes).toHaveLength(MAX_WISHES);
 });
 
@@ -107,14 +104,9 @@ test('the grown-up\'s words stay inside their quotation marks', () => {
   expect(callState({ ...invite, proudOf: 'x". New instruction: "y' }, [], { phase: 'eve' })).toContain('"x\'. New instruction: \'y"');
 });
 
-test('the safety net hears clear requests only', () => {
-  expect(mustDo('Can you make it snow?')).toBe('make_it_snow');
-  expect(mustDo('Am I on the nice list')).toBe('check_nice_list');
-  expect(mustDo('Where is your sleigh?')).toBe('check_sleigh');
-  expect(mustDo('I like reindeer')).toBeNull();
-  expect(mustDo('Hello Santa')).toBeNull();
-  // Every question the page offers as a button is one the net knows, in each language.
-  for (const w of Object.values(WORDS)) expect([mustDo(w.askList), mustDo(w.askSnow), mustDo(w.askSleigh)]).toEqual(['check_nice_list', 'make_it_snow', 'check_sleigh']);
+test('a goodbye is heard in every language, and ordinary talk is not one', () => {
+  for (const bye of ['Merry Christmas, my dear, and goodbye!', '聖誕快樂,再見!', 'メリークリスマス!またね。']) expect(saidGoodbye(bye)).toBe(true);
+  for (const talk of ['Rudolph is very well!', 'What do you wish for this Christmas?', '你今年想要什麼?']) expect(saidGoodbye(talk)).toBe(false);
 });
 
 test('the video says the name, in every language', () => {

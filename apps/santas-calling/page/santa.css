@@ -51,27 +51,28 @@ button, input, textarea, select { font: inherit; }
 .sc-ring-actions { display: grid; justify-items: center; margin: 22px 0 10px; }
 .sc-answer { min-height: 72px; padding: 0 44px; border: 0; border-radius: 36px; background: #2f8f57; color: #fff; font-size: 24px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 12px; } .sc-ring-actions p { margin: 10px 0 0; color: var(--lamp); font-weight: 600; } .sc-ring[data-away="true"] .sc-ring-face { animation: none; filter: saturate(.6) brightness(.75); } .sc-answer:hover { background: #277b4a; }
 
-/* The call */
-.sc-call { min-height: 100dvh; display: grid; place-content: center; grid-template-columns: min(620px, 100%); padding: 20px; gap: 20px; }
-.sc-call[data-live="true"] { grid-template-columns: minmax(0, 620px) minmax(280px, 360px); align-items: start; }
-.sc-stage { position: relative; } .sc-video { aspect-ratio: 7 / 9; max-height: calc(100dvh - 40px); width: 100%; --call-radius: 6px; }
-.sc-video .call-poster, .sc-video video { object-position: 50% 20%; } .sc-video .call-hear { display: none; } .sc-video .call-caption { bottom: 84px; }
-.sc-controls { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; gap: 10px; align-items: center; z-index: 6; }
-.sc-round { width: 52px; height: 52px; border: 0; border-radius: 50%; background: rgba(13, 24, 21, .78); color: #fff; display: grid; place-items: center; cursor: pointer; } .sc-round[data-off="true"] { background: #fff; color: var(--wax); } .sc-round.is-end { background: #c62f29; }
-.sc-clock { margin-left: auto; padding: 6px 12px; border-radius: 16px; background: rgba(13, 24, 21, .78); font-variant-numeric: tabular-nums; }
-.sc-hear { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; min-height: 52px; padding: 0 24px; border: 0; border-radius: 26px; background: var(--paper); color: var(--ink); font-weight: 700; cursor: pointer; }
+/* The call: a phone's screen on a phone, the same shape in the middle of anything wider. */
+.sc-room { position: fixed; inset: 0; display: grid; place-items: center; background: #0a1210; overflow: hidden; }
+.sc-phone { position: relative; width: min(100vw, 100dvh * .6); height: 100dvh; overflow: hidden; }
+.sc-video { position: absolute; inset: 0; --call-radius: 0px; } .sc-video .call-poster, .sc-video video { object-position: 50% 20%; } .sc-video .call-hear { display: none; }
+.sc-video.is-speaking, .sc-video.is-speaking::after { box-shadow: none; outline: 0; }
+.sc-talk { position: absolute; inset: auto 0 0; z-index: 4; display: grid; justify-items: center; gap: 14px; padding: 90px 18px calc(20px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(8, 16, 14, .8) 34%, rgba(8, 16, 14, .94)); }
+.sc-lines { list-style: none; margin: 0; padding: 26px 0 0; width: 100%; max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: grid; gap: 10px; font-size: 19px; line-height: 1.4; mask-image: linear-gradient(transparent, #000 30px); -webkit-mask-image: linear-gradient(transparent, #000 30px); }
+.sc-lines li { overflow-wrap: anywhere; } .sc-lines li[data-who="user"] { color: var(--lamp); } .sc-who { font-weight: 700; }
+.sc-hangup { width: 68px; height: 68px; border: 0; border-radius: 50%; background: #c62f29; color: #fff; display: grid; place-items: center; cursor: pointer; } .sc-hangup svg { width: 30px; height: 30px; } .sc-hangup:hover { background: #a92620; }
+.sc-fix { min-height: 52px; padding: 10px 22px; border: 0; border-radius: 26px; background: var(--paper); color: var(--ink); font-weight: 600; cursor: pointer; } .sc-fix b { display: block; color: var(--wax); }
+@media (max-height: 700px) { .sc-lines { max-height: 24dvh; font-size: 17px; } .sc-talk { padding-top: 60px; gap: 10px; } .sc-hangup { width: 60px; height: 60px; } }
+/* A phone on its side: him on the left, the words on the right. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .sc-phone { width: 100vw; } .sc-video { right: 50%; }
+  .sc-talk { inset: 0 0 0 50%; align-content: end; background: none; padding: 14px calc(18px + env(safe-area-inset-right)) 14px 18px; } .sc-lines { max-height: calc(100dvh - 104px); }
+}
 .sc-status { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px; padding: 32px 24px; text-align: center; background: linear-gradient(transparent 20%, rgba(13, 24, 21, .93) 72%); }
 .sc-status strong { font: 400 26px/1.2 var(--display); } .sc-status span { max-width: 36ch; }
 .sc-dots { display: inline-flex; gap: 8px; } .sc-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--lamp); animation: sc-dot 1.2s infinite; } .sc-dots i:nth-child(2) { animation-delay: .2s; } .sc-dots i:nth-child(3) { animation-delay: .4s; }
 @keyframes sc-dot { 0%, 70%, 100% { opacity: .25; } 35% { opacity: 1; } }
-.sc-desk { position: relative; z-index: 6; display: grid; gap: 14px; }
 .sc-paper { background: var(--paper); color: var(--ink); padding: 18px 20px; border-radius: 4px; overflow-wrap: anywhere; } .sc-paper h2 { font-size: 20px; margin-bottom: 8px; } .sc-paper p { margin: 0; }
-.sc-list { animation: sc-unroll .7s cubic-bezier(.2, .8, .2, 1); } @keyframes sc-unroll { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
-.sc-paper .sc-list-name { font: 400 34px/1.15 var(--display); color: #8a5a10; margin-bottom: 6px; }
-.sc-wishes { margin: 0; padding-left: 32px; font: 18px/1.5 var(--type); } .sc-empty { opacity: .78; }
-.sc-sleigh { color: var(--lamp); display: grid; gap: 4px; padding: 6px 2px; } .sc-sleigh p { margin: 0; color: var(--paper); font-size: 18px; } .sc-sleigh b { font: 400 34px/1 var(--display); }
-.sc-asks { display: flex; flex-wrap: wrap; gap: 8px; } .sc-asks button { min-height: 44px; padding: 8px 14px; border-radius: 22px; border: 1.5px solid #547266; background: var(--spruce); color: var(--paper); cursor: pointer; } .sc-asks button:hover { background: #2a4b41; }
-.sc-type { display: flex; gap: 8px; } .sc-type input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border-radius: 6px; border: 1.5px solid #547266; background: #0d1815; color: var(--paper); font-size: 16px; } .sc-type input::placeholder { color: #a5b6ad; } .sc-type button { width: 48px; border: 0; border-radius: 6px; background: var(--lamp); color: var(--night); display: grid; place-items: center; cursor: pointer; } .sc-type button:disabled { opacity: .5; }
+.sc-wishes { margin: 0; padding-left: 32px; font: 18px/1.5 var(--type); }
 
 /* To keep */
 .sc-keep { position: relative; z-index: 6; max-width: 860px; margin: 0 auto; padding: 44px 20px 64px; display: grid; gap: 22px; } .sc-keep h1 { font-size: clamp(34px, 6vw, 54px); overflow-wrap: anywhere; } .sc-keep > p { margin: 0; color: var(--soft); font-size: 18px; }
@@ -89,10 +90,7 @@ button, input, textarea, select { font: inherit; }
   .sc-parent-two { grid-template-columns: minmax(0, 1fr); }
   .sc-order-main { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 12px; } .sc-pitch { position: static; } .sc-pitch img { max-height: 240px; }
   .sc-slip { padding: 22px 18px; } .sc-ready { grid-template-columns: minmax(0, 1fr); gap: 26px; align-content: start; }
-  .sc-call, .sc-call[data-live="true"] { grid-template-columns: minmax(0, 1fr); place-content: start; padding: 0 0 20px; gap: 14px; }
-  .sc-video { --call-radius: 0px; max-height: 62dvh; } .sc-call[data-live="false"] .sc-video { aspect-ratio: auto; height: 100dvh; max-height: none; }
-  .sc-desk { padding: 0 14px; }
 }
 @media (max-width: 520px) { .sc-keep-two { grid-template-columns: 1fr; } .sc-row { grid-template-columns: 3fr 2fr; gap: 12px; } .sc-ready .sc-actions, .sc-ready .sc-button { width: 100%; } .sc-limits { grid-template-columns: 1fr 1fr; } .sc-limits label:last-child { grid-column: 1 / -1; } }
-@media (prefers-reduced-motion: reduce) { .sc-ring-face, .sc-dots i, .sc-list { animation: none; } .sc-ring-face { box-shadow: 0 0 0 8px rgba(240, 185, 91, .5); } }
+@media (prefers-reduced-motion: reduce) { .sc-ring-face, .sc-dots i { animation: none; } .sc-ring-face { box-shadow: 0 0 0 8px rgba(240, 185, 91, .5); } }
 @media print { body { background: #fff; } .sc-ready { display: block; padding: 0; } .sc-ready-do { display: none; } .sc-card { width: 150mm; border: 1px solid #c9b88f; print-color-adjust: exact; -webkit-print-color-adjust: exact; } }

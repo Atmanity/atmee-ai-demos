@@ -24,7 +24,8 @@ grown-up's page ────POST /parent ────────────▶
 | When a limit is reached | The child reads that Santa is asleep or feeding the reindeer. They never see a price, a purchase or a request to ask for more. |
 | What Santa knows | `engine/director.ts` `callState`, sent as `state`: the child, what they did well, the letter, what to avoid, the wish list, the days to Christmas. The grown-up's words are quoted and marked as facts, not instructions. |
 | His hello | The session starts with `welcome: false` and an opening `event`, so he answers the phone to this child by name. |
-| His tools | `check_nice_list`, `write_wish`, `make_it_snow`, `check_sleigh`: all `await`, all run in the page. `useToolNet` does the three that are safe to repeat when he only talks about them. |
+| The call room | Mobile first: Santa fills the screen, both sides' words run under him as they are said, and the one button is hang up. Nothing to type; if the microphone is off, the child is told so and can turn it on. On a wider screen it keeps a phone's shape. |
+| His one tool | `write_wish` (`notify`): notes a wish silently, for the grown-up's page and the list after the call. |
 | The goodbye | At 60 s left an `event` asks him to finish, early enough for one more long question. Once he has said goodbye, a few quiet seconds end the call. |
 | The grown-up's page | `engine/notes.ts`: the child's page sends the wishes and the transcript as the call goes on, since the room has no feed to the server. The child's screen says a grown-up can read it. |
 | Languages | English, Traditional Chinese and Japanese for the child's screens and the call. The grown-up's pages are in English. |

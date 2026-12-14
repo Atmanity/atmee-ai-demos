@@ -1,19 +1,19 @@
 // @vitest-environment jsdom
-// The call, with the kit's call replaced by a recorder: what Santa's tools put
-// on screen, his goodbye, and the wait for a busy Santa.
+// The call, with the kit's call replaced by a recorder: what is on the
+// screen, his goodbye, and the wait for a busy Santa.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { AvatarHandlers } from '../../../src/kit/index.ts';
 import { FAREWELL_AT, QUIET_MS } from '../engine/director.ts';
 import type { OpenedCall } from './api.ts';
 
-const fake = vi.hoisted(() => ({ handlers: {} as AvatarHandlers, phase: 'idle', errorCode: undefined as string | undefined, speaking: false, secondsLeft: 180, lines: [] as { id: number; who: string; text: string }[], states: [] as string[], events: [] as string[], starts: 0, ends: 0 }));
+const fake = vi.hoisted(() => ({ handlers: {} as AvatarHandlers, phase: 'idle', errorCode: undefined as string | undefined, speaking: false, micOn: true, heard: '', caption: '', secondsLeft: 180, lines: [] as { id: number; who: string; text: string }[], states: [] as string[], events: [] as string[], starts: 0, ends: 0 }));
 vi.mock('../../../src/kit/index.ts', async (original) => ({
   ...(await original<typeof import('../../../src/kit/index.ts')>()),
   useAvatar: (_app: string, handlers: AvatarHandlers) => {
     fake.handlers = handlers;
     return {
-      phase: fake.phase, errorCode: fake.errorCode, speaking: fake.speaking, secondsLeft: fake.secondsLeft, heard: '', lines: fake.lines, micOn: true, audioBlocked: false,
+      phase: fake.phase, errorCode: fake.errorCode, speaking: fake.speaking, secondsLeft: fake.secondsLeft, heard: fake.heard, caption: fake.caption, lines: fake.lines, micOn: fake.micOn, audioBlocked: false,
       state: (t: string) => fake.states.push(t), event: (t: string) => fake.events.push(t),
       start: async () => { fake.starts++; }, end: async () => { fake.ends++; }, say: () => {}, setMic: () => {},
     };
@@ -29,7 +29,7 @@ const tool = (name: string, args = {}) => act(async () => { await fake.handlers.
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
-  Object.assign(fake, { phase: 'idle', errorCode: undefined, speaking: false, secondsLeft: 180, lines: [], states: [], events: [], starts: 0, ends: 0 });
+  Object.assign(fake, { phase: 'idle', errorCode: undefined, speaking: false, micOn: true, heard: '', caption: '', secondsLeft: 180, lines: [], states: [], events: [], starts: 0, ends: 0 });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
@@ -50,16 +50,29 @@ test('out of calls or out of hours, a child sees why Santa is away, and no butto
   expect(screen.queryByRole('button')).toBeNull();
 });
 
-test('his tools change the screen, and wishes reach what he knows', async () => {
+test('on the call: both sides\' words as they come, hang up, and nothing else to press or type', async () => {
   fake.phase = 'live';
+  fake.lines = [{ id: 1, who: 'avatar', text: 'Hello Emma!' }, { id: 2, who: 'user', text: 'Hi Santa!' }];
+  fake.caption = 'How is'; fake.heard = 'I lost';
+  const p = render(page());
+  const said = () => screen.getAllByRole('listitem').map((l) => l.textContent);
+  expect(said()).toEqual(['Santa Claus: Hello Emma!', 'Emma: Hi Santa!', 'Emma: I lost', 'Santa Claus: How is']);
+  expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Hang up']);
+  expect(screen.queryByRole('textbox')).toBeNull();
+  // A wish is noted for the grown-up, and does not show.
+  await tool('write_wish', { wish: 'a telescope' });
+  expect(fake.states.at(-1)).toContain('"a telescope"');
+  expect(p.container.textContent).not.toContain('telescope');
+  // Finished, his line is not shown twice.
+  fake.heard = ''; fake.lines = [...fake.lines, { id: 3, who: 'avatar', text: 'How is your tooth?' }]; fake.caption = 'How is your tooth?';
+  p.rerender(page());
+  expect(said()).toHaveLength(3);
+});
+
+test('a child Santa cannot hear is told so, with the way to fix it', () => {
+  fake.phase = 'live'; fake.micOn = false;
   render(page());
-  expect(screen.queryByText('The Nice List')).toBeNull();
-  await tool('check_nice_list');
-  expect(screen.getByText('Looked after her grandmother')).toBeTruthy();
-  await act(async () => { await Promise.all([fake.handlers.onToolCall!({ id: 'a', name: 'write_wish', arguments: { wish: 'a telescope' } }), fake.handlers.onToolCall!({ id: 'b', name: 'write_wish', arguments: { wish: 'warm socks' } })]); });
-  expect(screen.getByText('a telescope')).toBeTruthy();
-  expect(screen.getByText('warm socks')).toBeTruthy();
-  expect(fake.states.at(-1)).toContain('"a telescope", "warm socks"');
+  expect(screen.getByRole('button', { name: /can't hear you yet/ })).toBeTruthy();
 });
 
 test('he is told once to say goodbye, and the call ends soon after he has', () => {
