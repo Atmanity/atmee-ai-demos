@@ -40,13 +40,20 @@ its own sessions (`ownSessions`) with its own key.
 
 | Variable | |
 |---|---|
-| `SANTA_ATMEE_API_KEY` | Production key bound to the Santa avatar, scopes `sessions`, `avatars:read`, `generation:write`. Give it a spend cap: it is the limit that always holds. |
+| `SANTA_ATMEE_API_KEY` | Production key bound to the Santa avatar, scopes `sessions`, `avatars:read`, `generation:write`. Give it a spend cap (it is the limit that always holds) and a longest session of at least 200 s. |
 | `SANTA_LINK_SECRET` | Seals the links. Unset, links die with the process. Changing it breaks every link already made. |
 | `SANTA_DAILY_CALLS` | Calls a day over all links (100). |
 | `SANTA_ATMEE_BASE_URL` | Default `https://api.atmanity.us`. |
 | `AVATAR_SANTAS_CALLING` | Another avatar in place of the one in `avatar.json`. |
 
 A call costs up to about 6.7 credits (3 minutes at 2 a minute, plus at most 20 s to finish) and the video 0.3 to 0.5.
+
+## Live run
+
+14 December 2026, production, phone size, a synthetic child's voice answering on its own: Santa greeted
+Emma by name, raised her brother's bike in his second reply, noted the telescope without promising it,
+said goodbye, answered hers, and the call ended 5 s later, after 172 s. Her wish and the whole
+conversation were on the parent's page. About 6.3 credits with the video.
 
 ## Limits
 
