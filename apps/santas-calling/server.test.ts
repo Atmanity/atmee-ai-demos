@@ -1,0 +1,131 @@
+// The routes, with the Avatar API faked: who may place a call, what it asks for, and what is ended.
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import express, { Router } from 'express';
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import type { AppServer } from '../../server/app-server.ts';
+
+const BASE = 'https://santa-api.test';
+const realFetch = globalThis.fetch;
+const asked: { method: string; path: string; body: any; headers: Record<string, string> }[] = [];
+let sessionAnswer: () => Response | Promise<Response>;
+let clipAnswer: () => Response;
+let n = 0;
+let server: Server;
+let url: string;
+let app: AppServer;
+
+beforeAll(async () => {
+  Object.assign(process.env, { SANTA_ATMEE_BASE_URL: BASE, SANTA_ATMEE_API_KEY: 'prod-key', SANTA_LINK_SECRET: 's', AVATAR_SANTAS_CALLING: 'santa-avatar' });
+  vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => {
+    const u = String(input);
+    if (u === 'https://files.test/clip.mp4') return new Response('mp4', { status: 200, headers: { 'content-length': '3' } });
+    if (!u.startsWith(BASE)) return realFetch(input, init);
+    const path = u.slice(BASE.length);
+    asked.push({ method: init.method ?? 'GET', path, body: init.body ? JSON.parse(String(init.body)) : undefined, headers: init.headers as Record<string, string> });
+    if (path === '/v1/session') return sessionAnswer();
+    if (path.endsWith('/end')) return Response.json({ status: 'completed' });
+    if (path === '/v1/generation/clips') return clipAnswer();
+    return Response.json({ status: 'ready', clip: { url: 'https://files.test/clip.mp4' } });
+  });
+  app = (await import('./server.ts')).default;
+  const router = Router();
+  app.routes!(router);
+  server = createServer(express().use(express.json(), router));
+  url = await new Promise((r) => server.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)));
+});
+afterAll(() => { server.close(); vi.unstubAllGlobals(); });
+beforeEach(() => {
+  asked.length = 0;
+  sessionAnswer = () => Response.json({ sessionId: `s-${++n}`, serverUrl: 'wss://x', userToken: 't', actualDurationSeconds: 180 }, { status: 201 });
+  clipAnswer = () => Response.json({ clip: {} });
+});
+
+const post = async (path: string, body?: unknown) => {
+  const res = await fetch(url + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+  return { status: res.status, json: await res.json() as any };
+};
+const order = (extra = {}) => ({ name: 'Mia', age: '6', proudOf: 'Reads to her brother', language: 'ja', grownUp: true, ...extra });
+const ring = async () => {
+  const { json: { token } } = await post('/orders', order());
+  return { token, callId: (await post('/calls', { token })).json.callId as string };
+};
+
+test('an incomplete order makes no link', async () => {
+  expect(await post('/orders', order({ proudOf: '' }))).toEqual({ status: 400, json: { error: 'incomplete', field: 'proudOf' } });
+});
+
+test('opening a link spends nothing; answering starts Santa in its language, without his own welcome', async () => {
+  const { callId } = await ring();
+  expect(asked).toEqual([]);
+  const r = await post(`/calls/${callId}/session`);
+  expect(r.status).toBe(201);
+  expect(Object.keys(r.json).sort()).toEqual(['maxSeconds', 'serverUrl', 'sessionId', 'userToken']);
+  expect(asked[0].body).toMatchObject({ avatarId: 'santa-avatar', language: 'ja', welcome: false, maxDurationSeconds: 180 });
+  expect(asked[0].headers['X-Api-Key']).toBe('prod-key');
+  // Nothing about the person goes into the session's stored metadata.
+  expect(JSON.stringify(asked[0].body)).not.toMatch(/Mia|brother/);
+});
+
+test('no link, no call', async () => {
+  expect((await post('/calls', { token: 'made-up' })).status).toBe(404);
+  expect((await post('/calls/none/session')).status).toBe(404);
+  expect(asked).toEqual([]);
+});
+
+test('three calls a link, however often it is opened; a busy Santa does not use one up', async () => {
+  const { token, callId } = await ring();
+  sessionAnswer = () => Response.json({ error: 'avatar_busy' }, { status: 409, headers: { 'retry-after': '30' } });
+  for (let i = 0; i < 5; i++) expect(await post(`/calls/${callId}/session`)).toEqual({ status: 409, json: { error: 'avatar_busy', retryAfter: 30 } });
+  sessionAnswer = () => Response.json({ sessionId: `s-${++n}`, serverUrl: 'x', userToken: 't' }, { status: 201 });
+  for (let i = 0; i < 3; i++) {
+    const again = (await post('/calls', { token })).json.callId;
+    expect((await post(`/calls/${again}/session`)).status).toBe(201);
+  }
+  expect(await post(`/calls/${callId}/session`)).toEqual({ status: 403, json: { error: 'calls_used' } });
+});
+
+test('a call is ended only through the link it was placed on', async () => {
+  const a = await ring();
+  const b = await ring();
+  const { json: { sessionId } } = await post(`/calls/${a.callId}/session`);
+  expect((await post(`/calls/${b.callId}/session/${sessionId}/end`)).status).toBe(404);
+  expect((await post(`/calls/${a.callId}/session/${sessionId}/end`)).status).toBe(200);
+});
+
+test('a page that closes while Santa is on his way leaves no call running', async () => {
+  const { callId } = await ring();
+  let arrive!: (r: Response) => void;
+  sessionAnswer = () => new Promise((r) => { arrive = r; });
+  const leave = new AbortController();
+  const asking = fetch(`${url}/calls/${callId}/session`, { method: 'POST', signal: leave.signal }).catch(() => null);
+  await vi.waitFor(() => expect(asked).toHaveLength(1));
+  leave.abort();
+  await asking;
+  await new Promise((r) => setTimeout(r, 50));
+  arrive(Response.json({ sessionId: 'lost', serverUrl: 'x', userToken: 't' }, { status: 201 }));
+  await vi.waitFor(() => expect(asked.map((a) => a.path)).toContain('/v1/session/lost/end'));
+});
+
+test('the video is for after a call, says the name, and is asked for under one id per link', async () => {
+  const { token, callId } = await ring();
+  expect((await post(`/calls/${callId}/clip`)).status).toBe(404);
+  await post(`/calls/${callId}/session`);
+  clipAnswer = () => Response.json({ error: 'request_in_progress' }, { status: 409 });
+  expect((await post(`/calls/${callId}/clip`)).json).toEqual({ status: 'rendering' });
+  clipAnswer = () => Response.json({ clip: {} });
+  const reopened = (await post('/calls', { token })).json.callId;
+  expect((await post(`/calls/${reopened}/clip`)).json).toEqual({ status: 'ready' });
+  const clips = asked.filter((a) => a.path === '/v1/generation/clips');
+  expect(clips[0].body.transcript).toContain('Mia');
+  expect(new Set(clips.map((c) => c.headers['Idempotency-Key'])).size).toBe(1);
+  const file = await fetch(`${url}/calls/${callId}/santa.mp4`);
+  expect([file.status, file.headers.get('content-type'), await file.text()]).toEqual([200, 'video/mp4', 'mp4']);
+});
+
+test('shutting down hangs up every call still live', async () => {
+  const { callId } = await ring();
+  const { json: { sessionId } } = await post(`/calls/${callId}/session`);
+  await app.shutdown!();
+  expect(asked.map((a) => a.path)).toContain(`/v1/session/${sessionId}/end`);
+});

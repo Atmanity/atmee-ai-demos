@@ -29,6 +29,11 @@ export interface AppServer {
    * always the avatar's. An app that reserves its own sessions in its routes leaves it out.
    */
   speech?: { language?: string; settings: () => SpeechSettings };
+  /**
+   * The app starts and ends its own sessions in its routes (Santa's Calling: on another API than
+   * the site's, and only for a link's holder). The site's session route does not serve it.
+   */
+  ownSessions?: boolean;
   /** A conductor graph, or null to make sure the avatar runs none. */
   conductor?: { graph: unknown; speakAfterS?: number } | null;
   /** Longest session to ask for. */

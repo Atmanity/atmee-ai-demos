@@ -82,7 +82,7 @@ api.get('/apps/:app/portrait', async (req, res) => {
 
 api.post('/apps/:app/session', async (req, res) => {
   const app = apps.get(req.params.app);
-  if (!app) return void res.status(404).json({ error: 'unknown_app' });
+  if (!app || app.ownSessions) return void res.status(404).json({ error: 'unknown_app' });
   const avatarId = avatarFor(app.id);
   if (!avatarId) return void res.status(500).json({ error: 'no_avatar', message: `Set avatarId in apps/${app.id}/avatar.json, ${avatarEnvName(app.id)} or AVATAR_DEFAULT` });
 
