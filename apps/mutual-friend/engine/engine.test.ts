@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { INSTRUCTIONS, stateFor, told, TOOLS } from './director.ts';
+import { INSTRUCTIONS, said, stateFor, told, TOOLS } from './director.ts';
+import { hintIn, secretOf } from './hints.ts';
 import { MAX_SLIP, Pair } from './mailbox.ts';
 import { danger } from './safety.ts';
 import { closeUp, hant } from './words.ts';
@@ -96,4 +97,17 @@ test('the recogniser\'s Simplified text is matched for danger and shown in Tradi
   expect(hant('哎，小满，我跟你说，我真的快气死了，我在台北')).toBe('哎，小滿，我跟你說，我真的快氣死了，我在台北');
   expect(hant('她後來有跟你道歉嗎？')).toBe('她後來有跟你道歉嗎？');
   expect(closeUp('怎麼啦， 是不是跟 Amy 吵架？ 說')).toBe('怎麼啦，是不是跟 Amy 吵架？說');
+});
+
+test('what to keep out goes back to 小滿 alone, asking for a rewrite; with nothing to keep out it is not mentioned', () => {
+  expect(said.written('對不起', '被裁員')).toContain('重寫');
+  expect(said.written('對不起')).not.toContain('保密');
+});
+
+test('the hints she wrote in live calls are refused; the plain slips are not', () => {
+  for (const t of ['這幾天我自己有些狀況，但我真的很想見你', '我最近遇到了一些事狀況不太好', '其實我有苦衷', '發生了一些事', '原因我之後再跟你說']) expect(hintIn(t), t).not.toBeNull();
+  for (const t of ['佳恩，對不起，我很想見你。', '那天真的很抱歉，讓你等那麼久又擔心我，我真的非常想見你。', '對不起，我上禮拜錯過你的生日。這個禮拜六有空嗎？想請你吃個飯。', '我真的不是故意不去的，希望你生日快樂。', '你最近還好嗎？']) expect(hintIn(t), t).toBeNull();
+  expect(secretOf('沒有')).toBe('');
+  expect(secretOf(undefined)).toBe('');
+  expect(secretOf('被裁員')).toBe('被裁員');
 });

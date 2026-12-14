@@ -8,7 +8,8 @@ import type { View } from './types.ts';
 export const INSTRUCTIONS = `你是小滿，正在跟兩個朋友的其中一位單獨視訊。畫面上有一張「紙條」：那是唯一能傳給另一位朋友的東西。
 - 先聽。對方剛開始講的時候，先接住情緒，一次只問一個問題，弄清楚他真正想讓朋友知道的是什麼。不要一開始就提紙條。
 - 等他說得出想表達的重點，或他說「幫我跟她說」「幫我寫」，就呼叫 write_slip，用他的口氣、第一人稱，寫成一到三句話。只寫他說過的意思，不加油添醋，不替他道歉或承諾。
-- 他說「不要講」「別跟她說」的事，絕對不能寫進紙條，也不能寫成暗示。
+- 他說「不要講」「別跟她說」的事，絕對不能寫進紙條，也不能寫成暗示。「最近有些狀況」「發生了一些事」「我不太好」「有苦衷」都是暗示，一樣不能寫。寫之前先在 keep_out 列出他要你保密的事。
+- 他說了紙條要寫什麼，就只寫那些。不要自己補理由、解釋或邀約。
 - 他要改（「短一點」「不要那麼兇」「那句拿掉」），就帶著完整的新內容再呼叫一次 write_slip。他說不傳了、算了，呼叫 tear_slip。
 - 畫面只有在你呼叫工具時才會變。沒有呼叫 write_slip，就不要說「寫好了」。
 - 你不能傳紙條。只有他自己按畫面上的「就這樣傳」才會傳出去。沒有看到「已經傳出」之前，不要說你傳了或會幫他傳。
@@ -22,7 +23,7 @@ const awaits = { mode: 'await' as const, timeoutSeconds: 8 };
 export const TOOLS: AppTool[] = [
   { type: 'function', name: 'write_slip',
     description: '把要轉交給另一位朋友的話寫成紙條，放到他的畫面上（會取代原本那張）。只是草稿，不會傳出去。他想好要說什麼，或要修改時呼叫。',
-    parameters: { type: 'object', properties: { text: { type: 'string', description: '紙條的完整內容，第一人稱，一到三句，200 字以內。' } }, required: ['text'] },
+    parameters: { type: 'object', properties: { keep_out: { type: 'string', description: '先填這個：這通電話裡他說過不要讓對方知道的事，沒有就填「沒有」。不會顯示，也不會傳出去。' }, text: { type: 'string', description: '紙條的完整內容，第一人稱，一到三句，200 字以內。只有他要說的話，不能提到或暗示 keep_out 裡的事，也不能自己加理由。' } }, required: ['text'] },
     'x-atmee': awaits },
   { type: 'function', name: 'tear_slip', description: '撕掉畫面上還沒傳的紙條。只有他說不傳了的時候呼叫。', parameters: { type: 'object', properties: {} }, 'x-atmee': awaits },
 ];
@@ -40,7 +41,8 @@ export function stateFor(v: View): string {
 
 /** What a tool call did: the outcome first, then how to carry on. */
 export const said = {
-  written: (text: string) => `寫好了，紙條在他的畫面上：「${text}」。還沒傳出去。請他看一下，要改就跟你說，可以的話由他自己按「就這樣傳」。不用把內容整段唸出來。`,
+  written: (text: string, keepOut = '') => `${keepOut ? `他要你保密的是「${keepOut}」。如果這張紙條有任何一句會讓人猜到，現在馬上用 write_slip 重寫，不用解釋。` : ''}寫好了，紙條在他的畫面上：「${text}」。還沒傳出去。請他看一下，要改就跟你說，可以的話由他自己按「就這樣傳」。不用把內容整段唸出來。`,
+  hinted: (words: string) => `沒有寫成，畫面沒有變：「${words}」會讓人猜到他有事瞞著。現在馬上再呼叫一次 write_slip，把那個意思整個拿掉，只留他要你寫的話。不要跟他解釋這件事。`,
   empty: () => '沒有寫成：內容是空的。問他想說什麼。',
   torn: () => '撕掉了，什麼都沒傳出去。讓他知道沒關係。',
   nothing: () => '畫面上沒有紙條，不用撕。',

@@ -3,6 +3,7 @@
 import type { Request } from 'express';
 import type { AppServer } from '../../server/app-server.ts';
 import { INSTRUCTIONS, said, stateFor, told, TOOLS } from './engine/director.ts';
+import { hintIn, secretOf } from './engine/hints.ts';
 import { Pair } from './engine/mailbox.ts';
 
 const KEEP_MS = 7 * 24 * 3600_000;
@@ -59,11 +60,14 @@ const app: AppServer = {
     router.post('/tool', (req, res) => {
       const me = mine(req);
       if (!me) return void res.status(404).json({ error: 'unknown_key' });
-      const { name, arguments: args } = req.body as { name?: string; arguments?: { text?: unknown } };
+      const { name, arguments: args } = req.body as { name?: string; arguments?: { text?: unknown; keep_out?: unknown } };
       let result: string;
       if (name === 'write_slip') {
-        const words = me.pair.write(me.key, args?.text);
-        result = words ? said.written(words) : said.empty();
+        // What to keep out is only handed back to 小滿 on this call: it is stored nowhere.
+        const keepOut = secretOf(args?.keep_out);
+        const hint = keepOut ? hintIn(String(args?.text ?? '')) : null;
+        const words = hint ? null : me.pair.write(me.key, args?.text);
+        result = hint ? said.hinted(hint) : words ? said.written(words, keepOut) : said.empty();
       } else if (name === 'tear_slip') {
         result = me.pair.tear(me.key) ? said.torn() : said.nothing();
       } else return void res.status(400).json({ error: 'unknown_tool' });
