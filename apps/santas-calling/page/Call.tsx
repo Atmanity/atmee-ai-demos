@@ -1,13 +1,17 @@
-// The call, as on a phone: the child rings, Santa fills the screen, and their words run
-// under him. Nothing to type and nothing to press but hang up. It ends with something to keep.
+// The call, as on a phone: the child rings and Santa fills the screen. Nothing to type: four fun
+// buttons, the words if they want them, and hang up. On a computer Santa sits in a frame with the
+// buttons beside him. It ends with something to keep.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HangUpIcon, HostVideo, useAvatar, type Avatar, type ToolCall } from '../../../src/kit/index.ts';
 import { seasonOf } from '../engine/christmas.ts';
+import { awake, FUN, FUN_TTL_S, type FunId, type Rests } from '../engine/fun.ts';
 import { addWish, callState, FAREWELL_AT, farewell, opening, QUIET_MS, saidGoodbye } from '../engine/director.ts';
 import { GRACE_SECONDS, HOURS } from '../engine/limits.ts';
 import santa from '../host/portrait.jpg';
 import { post, type OpenedCall } from './api.ts';
+import { Effect, FunButtons } from './Fun.tsx';
 import { Keepsake } from './Keepsake.tsx';
+import { playFun } from './sounds.ts';
 import { Snow } from './Snow.tsx';
 import { WORDS } from './words.ts';
 
@@ -101,21 +105,43 @@ export function Call({ opened }: { opened: OpenedCall }) {
     return () => clearInterval(id);
   }, [busy]);
 
+  // The fun buttons: the effect plays here at once, Santa hears about it when he has the floor.
+  const [rests, setRests] = useState<Rests>({});
+  const [fx, setFx] = useState<{ id: FunId; run: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const resting = Object.values(rests).some((at) => now - at! < 10_000);
+  useEffect(() => {
+    if (!resting) return;
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [resting]);
+  useEffect(() => {
+    if (!fx) return;
+    const id = setTimeout(() => setFx(null), FUN.find((f) => f.id === fx.id)!.playsMs);
+    return () => clearTimeout(id);
+  }, [fx]);
+  const tapFun = (id: FunId) => {
+    const at = Date.now();
+    if (!awake(rests, id, at)) return;
+    setRests((r) => ({ ...r, [id]: at }));
+    setNow(at);
+    setFx((f) => ({ id, run: (f?.run ?? 0) + 1 }));
+    playFun(id);
+    avatar.event(FUN.find((f) => f.id === id)!.event, FUN_TTL_S);
+  };
+  const [wordsOn, setWordsOn] = useState(false);
+
   if (phase === 'idle') {
     const away = !left ? [w.used, w.usedDetail] : !opened.lineOpen ? [w.resting, w.restingDetail(HOURS[invite.hours][0])] : null;
     return (
       <main className="sc-ring" data-away={!!away}>
-        <Snow />
-        <img className="sc-ring-face" src={santa} alt="" width={448} height={576} />
-        <h1>{away ? away[0] : w.hello(invite.name)}</h1>
-        <p className="sc-ring-from">{away ? away[1] : w.invite}</p>
-        {!away && (
-          <div className="sc-ring-actions">
-            <button type="button" className="sc-answer" onClick={ring}><PhoneIcon />{w.ring}</button>
-            <p>{w.left(left)}</p>
-          </div>
-        )}
-        <p className="sc-fine">{w.grownUp}</p>
+        <Lights />
+        <Still face={away ? 'away' : 'waiting'} title={away ? away[0] : w.waiting} detail={away?.[1]}
+          note={w.withGrownUp}
+          action={!away && <>
+            <button type="button" className="sc-call sc-nudge" onClick={ring} aria-label={w.ring}><PhoneIcon /></button>
+            <p className="sc-left">{w.left(left)}</p>
+          </>} />
       </main>
     );
   }
@@ -124,23 +150,58 @@ export function Call({ opened }: { opened: OpenedCall }) {
     return <><Snow heavy /><Keepsake callId={callId} invite={invite} wishes={wishes} words={w} onAgain={left > 0 ? ring : undefined} /></>;
   }
 
+  const goodbyeFill = leaving && timeLeft !== null ? Math.max(0, Math.min(1, timeLeft / FAREWELL_AT)) : null;
   return (
-    <main className="sc-room">
+    <main className="sc-room" data-words={live && wordsOn}>
+      <Lights />
       <div className="sc-phone">
-        <HostVideo avatar={avatar} name={w.calling} poster={santa} captions={false} className="sc-video" />
-        {!live && <Status phase={phase} code={errorCode} busy={busy} retryIn={retryIn} from={HOURS[invite.hours][0]} words={w} onAgain={ring} />}
+        <HostVideo avatar={avatar} name={w.calling} poster={santa} captions={false} className="sc-video">
+          {live && <span className="sc-np"><i />{w.northPole}</span>}
+          {live && <Effect id={fx?.id ?? null} run={fx?.run ?? 0} />}
+        </HostVideo>
+        {!live && <Status phase={phase} code={errorCode} busy={busy} retryIn={retryIn} from={HOURS[invite.hours][0]} words={w} onAgain={ring} onHangUp={() => void avatar.end()} />}
+        {live && wordsOn && <Transcript avatar={avatar} you={invite.name} santa={w.calling} />}
+        {live && (avatar.audioBlocked || !avatar.micOn) && (
+          <div className="sc-fix-wrap">
+            {avatar.audioBlocked
+              ? <button type="button" className="sc-big-gold" onClick={avatar.resumeAudio} aria-label={w.tapToHear}>🔊</button>
+              : <button type="button" className="sc-fix" onClick={() => avatar.setMic(true)}><span aria-hidden="true">🎤</span>{w.noMic}<b>{w.micOn}</b></button>}
+          </div>
+        )}
+        {live && !leaving && <FunButtons rests={rests} now={now} playing={fx?.id ?? null} labels={w.fun} onTap={tapFun} />}
         {live && (
-          <div className="sc-talk">
-            <Transcript avatar={avatar} you={invite.name} santa={w.calling} />
-            {avatar.audioBlocked ? <button type="button" className="sc-fix" onClick={avatar.resumeAudio}>{w.tapToHear}</button>
-              : !avatar.micOn && <button type="button" className="sc-fix" onClick={() => avatar.setMic(true)}>{w.noMic}<b>{w.micOn}</b></button>}
-            <button type="button" className="sc-hangup" onClick={() => void avatar.end()} aria-label={w.hangUp}><HangUpIcon /></button>
+          <div className="sc-controls">
+            <button type="button" className="sc-round" aria-pressed={wordsOn} aria-label={wordsOn ? w.hideWords : w.showWords} onClick={() => setWordsOn((on) => !on)}>💬</button>
+            <span className="sc-hang-ring" data-on={goodbyeFill !== null} style={{ '--left': `${Math.round((goodbyeFill ?? 1) * 100)}%` } as React.CSSProperties}>
+              <button type="button" className="sc-hangup" onClick={() => void avatar.end()} aria-label={w.hangUp}><HangUpIcon /></button>
+              {goodbyeFill !== null && <span className="sc-hang-deer" aria-hidden="true">🦌</span>}
+            </span>
+            <span className="sc-round-gap" aria-hidden="true" />
           </div>
         )}
       </div>
     </main>
   );
 }
+
+/** The portrait, a title and what to do: the screens before Santa picks up, and when he cannot. */
+function Still({ face, title, detail, action, note, dots }: {
+  face: 'waiting' | 'ringing' | 'away'; title: string; detail?: React.ReactNode; action?: React.ReactNode; note?: React.ReactNode; dots?: boolean;
+}) {
+  return (
+    <div className="sc-still">
+      <img className="sc-face" data-face={face} src={santa} alt="" width={448} height={576} />
+      <h1>{title}</h1>
+      {dots && <span className="sc-dots" aria-hidden="true"><i /><i /><i /></span>}
+      {detail && <p className="sc-detail">{detail}</p>}
+      {action && <div className="sc-still-act">{action}</div>}
+      {note && <p className="sc-fine">{note}</p>}
+    </div>
+  );
+}
+
+/** String lights along the top. */
+const Lights = () => <div className="sc-lights" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <i key={i} />)}</div>;
 
 /** Both sides' words as they are said, the newest at the bottom; what came before is a swipe away. */
 function Transcript({ avatar, you, santa: name }: { avatar: Avatar; you: string; santa: string }) {
@@ -161,8 +222,8 @@ function Transcript({ avatar, you, santa: name }: { avatar: Avatar; you: string;
   );
 }
 
-function Status({ phase, code, busy, retryIn, from, words: w, onAgain }: {
-  phase: string; code?: string; busy: boolean; retryIn: number; from: number; words: (typeof WORDS)['en']; onAgain: () => void;
+function Status({ phase, code, busy, retryIn, from, words: w, onAgain, onHangUp }: {
+  phase: string; code?: string; busy: boolean; retryIn: number; from: number; words: (typeof WORDS)['en']; onAgain: () => void; onHangUp: () => void;
 }) {
   const [step, setStep] = useState(0);
   useEffect(() => {
@@ -175,14 +236,14 @@ function Status({ phase, code, busy, retryIn, from, words: w, onAgain }: {
     : code === 'line_resting' ? [w.resting, w.restingDetail(from)]
     : code === 'line_closed' || code === 'insufficient_credits' || code === 'api_key_spend_cap_reached' ? [w.closed, w.closedDetail]
     : over ? [w.failed, w.failedDetail]
-    : [w.placing[step], w.mic];
+    : [w.ringing, w.placing[step]];
   const canRetry = over && !busy && title === w.failed;
   return (
     <div className="sc-status" role="status" aria-live="polite">
-      {!over && <span className="sc-dots" aria-hidden="true"><i /><i /><i /></span>}
-      <strong>{title}</strong>
-      {detail && <span>{detail}</span>}
-      {canRetry && <button type="button" className="sc-button" onClick={onAgain}>{w.again}</button>}
+      <Still face={over && !busy ? 'away' : 'ringing'} title={title} detail={detail} dots={!over || busy}
+        action={canRetry ? <button type="button" className="sc-call" onClick={onAgain} aria-label={w.again}>↻</button>
+          : !over ? <button type="button" className="sc-hangup" onClick={onHangUp} aria-label={w.hangUp}><HangUpIcon /></button> : undefined}
+        note={!over ? w.mic : undefined} />
     </div>
   );
 }

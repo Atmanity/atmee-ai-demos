@@ -51,14 +51,18 @@ test('out of calls or out of hours, a child sees why Santa is away, and no butto
   expect(screen.queryByRole('button')).toBeNull();
 });
 
-test('on the call: both sides\' words as they come, hang up, and nothing else to press or type', async () => {
+test('on the call: four fun buttons, the words when asked for, hang up, and nothing to type', async () => {
   fake.phase = 'live';
   fake.lines = [{ id: 1, who: 'avatar', text: 'Hello Emma!' }, { id: 2, who: 'user', text: 'Hi Santa!' }];
   fake.caption = 'How is'; fake.heard = 'I lost';
   const p = render(page());
+  expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Bells', 'Reindeer', 'Snow', 'Cookie', 'Show words', 'Hang up']);
+  // The words are off until someone asks for them.
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Show words' }));
   const said = () => screen.getAllByRole('listitem').map((l) => l.textContent);
   expect(said()).toEqual(['Santa Claus: Hello Emma!', 'Emma: Hi Santa!', 'Emma: I lost', 'Santa Claus: How is']);
-  expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Hang up']);
+  expect(screen.getByRole('button', { name: 'Hide words' }).getAttribute('aria-pressed')).toBe('true');
   expect(screen.queryByRole('textbox')).toBeNull();
   // A wish is noted for the grown-up, and does not show.
   await tool('write_wish', { wish: 'a telescope' });
@@ -117,4 +121,27 @@ test('a busy Santa is rung again by itself; a link with no calls left is not', (
   act(() => { vi.advanceTimersByTime(60_000); });
   expect(fake.starts).toBe(1);
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
+
+test('a fun button plays at once, tells Santa, and rests ten seconds before it can be pressed again', () => {
+  fake.phase = 'live';
+  render(page());
+  const bells = () => screen.getByRole('button', { name: 'Bells' }) as HTMLButtonElement;
+  fireEvent.click(bells());
+  expect(fake.events.filter((e) => e.includes('sleigh bells'))).toHaveLength(1);
+  expect(bells().disabled).toBe(true);
+  fireEvent.click(bells());
+  expect(fake.events.filter((e) => e.includes('sleigh bells'))).toHaveLength(1);
+  // Another button is not held up by it.
+  fireEvent.click(screen.getByRole('button', { name: 'Cookie' }));
+  expect(fake.events.filter((e) => e.includes('cookie'))).toHaveLength(1);
+  act(() => { vi.advanceTimersByTime(10_000); });
+  expect(bells().disabled).toBe(false);
+});
+
+test('while Santa says goodbye the fun buttons go, and a ring round hang up runs down', () => {
+  fake.phase = 'live'; fake.secondsLeft = FAREWELL_AT + GRACE_SECONDS - 10;
+  const p = render(page());
+  expect(screen.queryByRole('button', { name: 'Bells' })).toBeNull();
+  expect(p.container.querySelector('.sc-hang-ring')?.getAttribute('data-on')).toBe('true');
 });

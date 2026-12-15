@@ -3,6 +3,8 @@
 import type { Language } from '../engine/types.ts';
 
 const en = {
+  waiting: 'Santa\'s waiting! 🎄', ringing: 'Ring ring…', withGrownUp: 'Call with a grown-up · Santa is an AI character', northPole: 'North Pole',
+  showWords: 'Show words', hideWords: 'Hide words', fun: { group: 'Fun buttons', bells: 'Bells', reindeer: 'Reindeer', snow: 'Snow', cookie: 'Cookie' },
   calling: 'Santa Claus', hello: (n: string) => `Hello, ${n}!`, invite: 'Santa is at his workshop. Ring him whenever you are ready.',
   ring: 'Call Santa', left: (n: number): string => (n === 1 ? '1 call left' : `${n} calls left`),
   grownUp: 'This Santa is an AI character. Children should call with a grown-up beside them. Your grown-up can read what you and Santa say.',
@@ -24,6 +26,8 @@ const en = {
 type Words = typeof en;
 
 const zh: Words = {
+  waiting: '聖誕老公公在等你!🎄', ringing: '鈴鈴鈴…', withGrownUp: '請和大人一起打 · 聖誕老公公是 AI 角色', northPole: '北極',
+  showWords: '顯示字幕', hideWords: '隱藏字幕', fun: { group: '好玩的按鈕', bells: '鈴鐺', reindeer: '馴鹿', snow: '下雪', cookie: '餅乾' },
   calling: '聖誕老公公', hello: (n) => `${n},你好!`, invite: '聖誕老公公在工作坊裡。準備好了就打給他吧。',
   ring: '打給聖誕老公公', left: (n) => `還可以打 ${n} 次`,
   grownUp: '這位聖誕老公公是 AI 角色。小朋友請由大人陪同通話。你的大人可以看到你和聖誕老公公說了什麼。',
@@ -44,6 +48,8 @@ const zh: Words = {
 };
 
 const ja: Words = {
+  waiting: 'サンタがまってるよ!🎄', ringing: 'プルルル…', withGrownUp: 'おうちの人といっしょにかけてね · サンタは AI のキャラクターです', northPole: '北極',
+  showWords: '字幕を出す', hideWords: '字幕をけす', fun: { group: 'たのしいボタン', bells: 'すず', reindeer: 'トナカイ', snow: 'ゆき', cookie: 'クッキー' },
   calling: 'サンタクロース', hello: (n) => `${n}、こんにちは!`, invite: 'サンタは工房にいます。じゅんびができたら、電話してね。',
   ring: 'サンタに電話する', left: (n) => `あと ${n} 回`,
   grownUp: 'このサンタは AI のキャラクターです。お子さまは大人の方といっしょにお話しください。お話の内容は、おうちの人が読めます。',
