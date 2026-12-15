@@ -84,7 +84,7 @@ button, input, textarea, select { font: inherit; }
 .sc-video::before { content: ""; position: absolute; inset: auto 0 0; height: 46%; z-index: 1; pointer-events: none; background: linear-gradient(transparent, rgba(0,0,0,.6)); }
 .sc-status { position: absolute; inset: 0; z-index: 6; overflow-y: auto; }
 .sc-np { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font: 600 13px var(--body); white-space: nowrap; }
-.sc-np, .sc-fun-tray { background: rgba(8,24,19,.42); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.sc-np { background: rgba(8,24,19,.42); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .sc-np i { width: 8px; height: 8px; border-radius: 50%; background: #5fe08f; animation: sc-twinkle 1.4s ease-in-out infinite; }
 
 .sc-controls { position: absolute; left: 0; right: 0; bottom: calc(26px + env(safe-area-inset-bottom)); z-index: 5; display: flex; justify-content: center; align-items: center; gap: 30px; }
@@ -97,17 +97,6 @@ button, input, textarea, select { font: inherit; }
 .sc-hang-deer { position: absolute; right: -6px; top: -8px; font-size: 28px; animation: sc-trot .6s ease-in-out infinite; }
 @keyframes sc-trot { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-6px) rotate(6deg); } }
 
-.sc-fun { position: absolute; left: 0; right: 0; bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 5; display: flex; justify-content: center; }
-.sc-fun-tray { display: flex; gap: 14px; padding: 8px 12px; border-radius: 999px; }
-.sc-fun-item { display: grid; justify-items: center; gap: 4px; }
-.sc-fun-label { display: none; font: 600 13px var(--body); color: #cfe6dc; }
-.sc-fun-b { position: relative; width: 60px; height: 60px; border: 0; border-radius: 50%; font-size: 30px; display: grid; place-items: center; cursor: pointer; background: rgba(255,248,236,.92); box-shadow: 0 5px 0 rgba(0,0,0,.25); transition: transform .3s var(--spring); }
-.sc-fun-b:active:not(:disabled) { transform: scale(.86); }
-.sc-fun-b[data-playing="true"] { background: var(--cream); box-shadow: 0 0 0 4px var(--gold), 0 6px 14px rgba(0,0,0,.35); animation: sc-tap .3s var(--spring) both; }
-.sc-fun-b[data-resting="true"] { cursor: default; background: conic-gradient(var(--gold) var(--fill), rgba(255,248,236,.28) 0); box-shadow: none; }
-.sc-fun-b[data-resting="true"] span { width: 48px; height: 48px; border-radius: 50%; background: #5b6b63; display: grid; place-items: center; opacity: .55; filter: grayscale(.4); }
-.sc-fun-b[data-resting="true"][data-playing="true"] { box-shadow: 0 0 0 4px var(--gold); }
-@keyframes sc-tap { 0% { transform: scale(.86); } 60% { transform: scale(1.18); } 100% { transform: scale(1.1); } }
 
 .sc-lines { position: absolute; left: 14px; right: 14px; bottom: calc(240px + env(safe-area-inset-bottom)); z-index: 4; list-style: none; margin: 0; padding: 26px 0 0; max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 8px; mask-image: linear-gradient(transparent, #000 26px); -webkit-mask-image: linear-gradient(transparent, #000 26px); }
 .sc-lines li { max-width: 86%; padding: 10px 14px; border-radius: 18px; font: 500 17px/1.35 var(--body); overflow-wrap: anywhere; background: rgba(255,248,236,.95); color: #12302a; align-self: flex-start; animation: sc-rise .35s var(--spring) both; }
@@ -139,49 +128,26 @@ button, input, textarea, select { font: inherit; }
 @media (max-height: 700px) { .sc-turn { bottom: calc(204px + env(safe-area-inset-bottom)); } }
 
 /* The effects, laid over Santa. They keep to the edges and the top: never over his mouth. */
-.sc-fx { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; font-size: clamp(16px, 4vw, 22px); }
-.sc-bell { position: absolute; top: 9%; font-size: 3.6em; transform-origin: 50% 8%; filter: drop-shadow(0 6px 10px rgba(0,0,0,.4)); animation: sc-swing .7s ease-in-out 4 both, sc-out .4s 2.6s both; }
-.sc-bell-l { left: 6%; } .sc-bell-r { right: 6%; font-size: 3em; animation-delay: .35s, 2.6s; }
 .sc-mnote { position: absolute; font-size: 1.8em; color: var(--gold); text-shadow: 0 2px 6px rgba(0,0,0,.4); animation: sc-float 2s ease-out both; }
-.sc-deer { position: absolute; left: -2%; top: 18%; width: 8em; height: 8em; animation: sc-peek 5s var(--spring) both; }
-.sc-deer-body { display: block; font-size: 8em; line-height: 1; transform: scaleX(-1) rotate(-8deg); filter: drop-shadow(0 8px 16px rgba(0,0,0,.5)); }
-.sc-deer-nose { position: absolute; left: 77%; top: 13%; width: .7em; height: .7em; border-radius: 50%; background: #ff3b30; filter: blur(1px); animation: sc-glow 1s ease-in-out infinite; }
-.sc-fx-snow { transition: opacity .8s; } .sc-fx-snow[data-on="false"] { opacity: 0; }
-.sc-fx-snow .sc-snow { position: absolute; }
-.sc-flake { position: absolute; font-size: 2.4em; animation: sc-drift 3s ease-in-out infinite alternate, sc-out .8s 5.2s both; }
-.sc-cookie { position: absolute; left: 50%; bottom: 34%; font-size: 5em; transform: translateX(-50%); filter: drop-shadow(0 8px 14px rgba(0,0,0,.45)); animation: sc-pop 3s var(--spring) both; }
-.sc-crunch { position: absolute; left: 58%; bottom: 48%; font: 700 1.3em var(--fun); color: var(--cream); text-shadow: 0 2px 6px rgba(0,0,0,.5); animation: sc-crunch 3s ease-out both; }
 .sc-crumbs { position: absolute; left: 44%; bottom: 32%; color: #e8c48a; font-size: 1.2em; animation: sc-crumbs 3s ease-in both; }
-@keyframes sc-swing { 0%, 100% { transform: rotate(-24deg); } 50% { transform: rotate(18deg); } }
-@keyframes sc-out { to { opacity: 0; } }
 @keyframes sc-float { 0% { transform: translateY(10px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-60px); opacity: 0; } }
-@keyframes sc-peek { 0% { transform: translateX(-110%); } 12% { transform: translateX(6%); } 18%, 80% { transform: translateX(0); } 100% { transform: translateX(-110%); } }
-@keyframes sc-glow { 0%, 100% { box-shadow: 0 0 10px 4px rgba(255,59,48,.6); } 50% { box-shadow: 0 0 28px 12px rgba(255,59,48,.95); } }
-@keyframes sc-drift { from { transform: translate(0, -20px) rotate(0); } to { transform: translate(22px, 40px) rotate(180deg); } }
-@keyframes sc-pop { 0% { transform: translateX(-50%) scale(0) rotate(-20deg); } 10% { transform: translateX(-50%) scale(1.15) rotate(6deg); } 16%, 85% { transform: translateX(-50%) scale(1); opacity: 1; } 100% { transform: translateX(-50%) scale(.9); opacity: 0; } }
-@keyframes sc-crunch { 0%, 30% { opacity: 0; transform: rotate(10deg) scale(.6); } 38% { opacity: 1; transform: rotate(10deg) scale(1.15); } 48%, 85% { opacity: 1; transform: rotate(10deg) scale(1); } 100% { opacity: 0; } }
 @keyframes sc-crumbs { 0%, 32% { opacity: 0; transform: translateY(0); } 42% { opacity: 1; } 100% { opacity: 0; transform: translateY(60px); } }
 
-@media (max-height: 700px) { .sc-lines { max-height: 22dvh; } .sc-hangup { width: 76px; height: 76px; } .sc-hang-ring { width: 96px; height: 96px; } .sc-fun { bottom: calc(128px + env(safe-area-inset-bottom)); } .sc-lines { bottom: calc(206px + env(safe-area-inset-bottom)); } }
+@media (max-height: 700px) { .sc-lines { max-height: 22dvh; } .sc-hangup { width: 76px; height: 76px; } .sc-hang-ring { width: 96px; height: 96px; } .sc-lines { bottom: calc(206px + env(safe-area-inset-bottom)); } }
 
-/* A computer: Santa framed in gold, the fun buttons in a rail on the right, the words beside him. */
+/* A computer: Santa framed in gold, the words beside him. */
 @media (min-width: 900px) and (min-aspect-ratio: 5/4) {
   .sc-room { background: radial-gradient(circle at 20% 12%, rgba(255,255,255,.45) 0 1.5px, transparent 2.5px) 0 0/90px 110px, linear-gradient(#1d4a3c, #12302a); }
-  .sc-phone { width: min(100vw, 1320px); display: grid; grid-template-columns: minmax(0, 1fr) 0 132px; grid-template-rows: minmax(0, 1fr) auto; gap: 18px 24px; padding: 56px 40px 26px; overflow: visible; }
-  .sc-room[data-words="true"] .sc-phone { grid-template-columns: minmax(0, 1fr) 320px 132px; }
+  .sc-phone { width: min(100vw, 1320px); display: grid; grid-template-columns: minmax(0, 1fr) 0; grid-template-rows: minmax(0, 1fr) auto; gap: 18px 24px; padding: 56px 40px 26px; overflow: visible; }
+  .sc-room[data-words="true"] .sc-phone { grid-template-columns: minmax(0, 1fr) 320px; }
   .sc-video { position: relative; inset: auto; grid-area: 1 / 1; justify-self: center; height: 100%; max-width: 100%; aspect-ratio: 4 / 3; border-radius: 24px; overflow: hidden; border: 5px solid #f2b84b; box-shadow: 0 20px 50px rgba(0,0,0,.45); }
   .sc-video::before { display: none; }
   .sc-np { top: 16px; }
   .sc-status { position: fixed; }
   .sc-lines { position: static; grid-area: 1 / 2; max-height: none; align-self: stretch; justify-content: flex-end; padding: 18px; border-radius: 20px; background: rgba(255,248,236,.08); mask-image: none; -webkit-mask-image: none; }
   .sc-lines li { max-width: 92%; font-size: 16px; }
-  .sc-fun { position: static; grid-area: 1 / 3; align-self: center; }
-  .sc-fun-tray { flex-direction: column; gap: 14px; padding: 18px 14px 12px; border-radius: 999px; }
-  .sc-fun-b { width: 72px; height: 72px; font-size: 36px; } .sc-fun-b[data-resting="true"] span { width: 58px; height: 58px; }
-  .sc-fun-label { display: block; }
   .sc-controls { position: static; grid-area: 2 / 1 / 3 / 3; }
-  .sc-fix-wrap { position: absolute; inset: 56px 196px 140px 40px; border-radius: 24px; }
-  .sc-fx { font-size: 24px; }
+  .sc-fix-wrap { position: absolute; inset: 56px 40px 140px 40px; border-radius: 24px; }
   .sc-turn { bottom: 16px; }
   .sc-sheet-back { align-items: center; } .sc-sheet { border-radius: 28px; width: 520px; }
 }
@@ -193,10 +159,10 @@ button, input, textarea, select { font: inherit; }
   .sc-still > .sc-face { margin-top: 0; }
   .sc-still .sc-fine { grid-column: 1 / -1; justify-self: center; text-align: center; margin-top: 30px; }
 }
-/* A phone on its side: him on the left, the buttons and words on the right. */
+/* A phone on its side: him on the left, the words on the right. */
 @media (max-height: 480px) and (orientation: landscape) {
   .sc-phone { width: 100vw; } .sc-video { right: 45%; } .sc-video::before { display: none; }
-  .sc-fun { left: 55%; bottom: auto; top: 40px; } .sc-controls { left: 55%; bottom: 14px; } .sc-lines { left: 56%; right: 14px; bottom: 120px; top: 110px; max-height: none; }
+  .sc-controls { left: 55%; bottom: 14px; } .sc-lines { left: 56%; right: 14px; bottom: 120px; top: 110px; max-height: none; }
   .sc-fix-wrap { inset: 0 45% 0 0; }
   .sc-turn { right: 45%; bottom: 14px; }
 }

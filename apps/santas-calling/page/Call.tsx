@@ -1,17 +1,13 @@
-// The call, as on a phone: the child rings and Santa fills the screen. Nothing to type: four fun
-// buttons, the words if they want them, and hang up. On a computer Santa sits in a frame with the
-// buttons beside him. It ends with something to keep.
+// The call, as on a phone: the child rings and Santa fills the screen. Nothing to type: the words
+// if they want them, and hang up. On a computer Santa sits in a gold frame. It ends with something to keep.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HangUpIcon, HostVideo, useAvatar, type Avatar, type ToolCall } from '../../../src/kit/index.ts';
 import { seasonOf } from '../engine/christmas.ts';
-import { awake, FUN, FUN_TTL_S, type FunId, type Rests } from '../engine/fun.ts';
 import { addWish, callState, FAREWELL_AT, farewell, opening, QUIET_MS, saidGoodbye } from '../engine/director.ts';
 import { GRACE_SECONDS, HOURS } from '../engine/limits.ts';
 import santa from '../host/portrait.jpg';
 import { post, type OpenedCall } from './api.ts';
-import { Effect, FunButtons } from './Fun.tsx';
 import { Keepsake } from './Keepsake.tsx';
-import { playFun } from './sounds.ts';
 import { TV_TAIL_MS } from './tv.ts';
 import { Turn, TvSheet } from './Tv.tsx';
 import { Snow } from './Snow.tsx';
@@ -107,30 +103,6 @@ export function Call({ opened }: { opened: OpenedCall }) {
     return () => clearInterval(id);
   }, [busy]);
 
-  // The fun buttons: the effect plays here at once, Santa hears about it when he has the floor.
-  const [rests, setRests] = useState<Rests>({});
-  const [fx, setFx] = useState<{ id: FunId; run: number } | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-  const resting = Object.values(rests).some((at) => now - at! < 10_000);
-  useEffect(() => {
-    if (!resting) return;
-    const id = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(id);
-  }, [resting]);
-  useEffect(() => {
-    if (!fx) return;
-    const id = setTimeout(() => setFx(null), FUN.find((f) => f.id === fx.id)!.playsMs);
-    return () => clearTimeout(id);
-  }, [fx]);
-  const tapFun = (id: FunId) => {
-    const at = Date.now();
-    if (!awake(rests, id, at)) return;
-    setRests((r) => ({ ...r, [id]: at }));
-    setNow(at);
-    setFx((f) => ({ id, run: (f?.run ?? 0) + 1 }));
-    playFun(id);
-    avatar.event(FUN.find((f) => f.id === id)!.event, FUN_TTL_S);
-  };
   const [wordsOn, setWordsOn] = useState(false);
 
   // On the TV, by mirroring: Santa's voice comes out of the TV, which the microphone would hear, so
@@ -180,7 +152,6 @@ export function Call({ opened }: { opened: OpenedCall }) {
       <div className="sc-phone">
         <HostVideo avatar={avatar} name={w.calling} poster={santa} captions={false} className="sc-video">
           {live && <span className="sc-np"><i />{w.northPole}</span>}
-          {live && <Effect id={fx?.id ?? null} run={fx?.run ?? 0} />}
           {live && holding && <Turn santa={paused} words={w} />}
         </HostVideo>
         {!live && <Status phase={phase} code={errorCode} busy={busy} retryIn={retryIn} from={HOURS[invite.hours][0]} words={w} onAgain={ring} onHangUp={() => void avatar.end()} />}
@@ -192,7 +163,6 @@ export function Call({ opened }: { opened: OpenedCall }) {
               : <button type="button" className="sc-fix" onClick={() => avatar.setMic(true)}><span aria-hidden="true">🎤</span>{w.noMic}<b>{w.micOn}</b></button>}
           </div>
         )}
-        {live && !leaving && <FunButtons rests={rests} now={now} playing={fx?.id ?? null} labels={w.fun} onTap={tapFun} />}
         {live && (
           <div className="sc-controls">
             <button type="button" className="sc-round" aria-pressed={wordsOn} aria-label={wordsOn ? w.hideWords : w.showWords} onClick={() => setWordsOn((on) => !on)}>💬</button>

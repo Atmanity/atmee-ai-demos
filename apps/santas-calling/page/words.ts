@@ -4,7 +4,7 @@ import type { Language } from '../engine/types.ts';
 
 const en = {
   waiting: 'Santa\'s waiting! 🎄', ringing: 'Ring ring…', withGrownUp: 'Call with a grown-up · Santa is an AI character', northPole: 'North Pole',
-  showWords: 'Show words', hideWords: 'Hide words', fun: { group: 'Fun buttons', bells: 'Bells', reindeer: 'Reindeer', snow: 'Snow', cookie: 'Cookie' },
+  showWords: 'Show words', hideWords: 'Hide words',
   tv: { open: 'Grown-up: put Santa on the TV', on: 'Grown-up: TV mode is on', title: 'Put Santa on the TV 📺', intro: 'Mirror this screen to the TV. Keep talking to this device.',
     ios: ['Swipe down from the top-right corner', 'Tap <b>Screen Mirroring</b>', 'Choose your TV, then turn the screen sideways'],
     android: ['Swipe down from the top', 'Tap <b>Cast</b>, <b>Smart View</b> or <b>Screen Cast</b>', 'Choose your TV'],
@@ -35,7 +35,7 @@ type Words = typeof en;
 
 const zh: Words = {
   waiting: '聖誕老公公在等你!🎄', ringing: '鈴鈴鈴…', withGrownUp: '請和大人一起打 · 聖誕老公公是 AI 角色', northPole: '北極',
-  showWords: '顯示字幕', hideWords: '隱藏字幕', fun: { group: '好玩的按鈕', bells: '鈴鐺', reindeer: '馴鹿', snow: '下雪', cookie: '餅乾' },
+  showWords: '顯示字幕', hideWords: '隱藏字幕',
   tv: { open: '大人:把聖誕老公公放到電視上', on: '大人:電視模式已開啟', title: '把聖誕老公公放到電視上 📺', intro: '把這個畫面投影到電視上,繼續對著這台裝置說話。',
     ios: ['從右上角往下滑', '點<b>螢幕鏡像輸出</b>', '選你的電視,再把螢幕轉成橫的'],
     android: ['從上方往下滑', '點<b>投放</b>、<b>Smart View</b> 或<b>螢幕投放</b>', '選你的電視'],
@@ -65,7 +65,7 @@ const zh: Words = {
 
 const ja: Words = {
   waiting: 'サンタがまってるよ!🎄', ringing: 'プルルル…', withGrownUp: 'おうちの人といっしょにかけてね · サンタは AI のキャラクターです', northPole: '北極',
-  showWords: '字幕を出す', hideWords: '字幕をけす', fun: { group: 'たのしいボタン', bells: 'すず', reindeer: 'トナカイ', snow: 'ゆき', cookie: 'クッキー' },
+  showWords: '字幕を出す', hideWords: '字幕をけす',
   tv: { open: 'おうちの人:サンタをテレビに出す', on: 'おうちの人:テレビモード中', title: 'サンタをテレビに出す 📺', intro: 'この画面をテレビにミラーリングします。話すのはこの端末のままです。',
     ios: ['右上の角から下にスワイプ', '<b>画面ミラーリング</b>をタップ', 'テレビをえらんで、画面を横にする'],
     android: ['上から下にスワイプ', '<b>キャスト</b>、<b>Smart View</b>、<b>画面のキャスト</b>のどれかをタップ', 'テレビをえらぶ'],
