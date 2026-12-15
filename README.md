@@ -181,6 +181,7 @@ Each was run live on staging; its README has the runs and what the API could not
 
 | app | product | what it is | README |
 |---|---|---|---|
+| santas-calling | **Call Santa** | a child rings Santa on video; the parent sets the limits and reads the wishes afterwards (production avatar) | [apps/santas-calling](apps/santas-calling/README.md) |
 | guess-the-city | **Postmark** | one photo, three clues: guess the city with Marco | [apps/guess-the-city](apps/guess-the-city/README.md) |
 | chess-opponent | **Kibitz** | chess with Sasha, a club player who plays her own moves and says why | [apps/chess-opponent](apps/chess-opponent/README.md) |
 | poker-table | **Blindside** | heads-up hold'em against Dex: say your move, he talks back | [apps/poker-table](apps/poker-table/README.md) |
