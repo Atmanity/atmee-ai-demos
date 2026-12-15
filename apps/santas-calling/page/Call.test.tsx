@@ -8,7 +8,7 @@ import { FAREWELL_AT, QUIET_MS } from '../engine/director.ts';
 import { GRACE_SECONDS } from '../engine/limits.ts';
 import type { OpenedCall } from './api.ts';
 
-const fake = vi.hoisted(() => ({ handlers: {} as AvatarHandlers, phase: 'idle', errorCode: undefined as string | undefined, speaking: false, micOn: true, heard: '', caption: '', secondsLeft: 180, lines: [] as { id: number; who: string; text: string }[], states: [] as string[], events: [] as string[], starts: 0, ends: 0 }));
+const fake = vi.hoisted(() => ({ handlers: {} as AvatarHandlers, phase: 'idle', errorCode: undefined as string | undefined, speaking: false, micOn: true, heard: '', caption: '', secondsLeft: 180, lines: [] as { id: number; who: string; text: string }[], states: [] as string[], events: [] as string[], mics: [] as boolean[], starts: 0, ends: 0 }));
 vi.mock('../../../src/kit/index.ts', async (original) => ({
   ...(await original<typeof import('../../../src/kit/index.ts')>()),
   useAvatar: (_app: string, handlers: AvatarHandlers) => {
@@ -16,7 +16,7 @@ vi.mock('../../../src/kit/index.ts', async (original) => ({
     return {
       phase: fake.phase, errorCode: fake.errorCode, speaking: fake.speaking, secondsLeft: fake.secondsLeft, heard: fake.heard, caption: fake.caption, lines: fake.lines, micOn: fake.micOn, audioBlocked: false,
       state: (t: string) => fake.states.push(t), event: (t: string) => fake.events.push(t),
-      start: async () => { fake.starts++; }, end: async () => { fake.ends++; }, say: () => {}, setMic: () => {},
+      start: async () => { fake.starts++; }, end: async () => { fake.ends++; }, say: () => {}, setMic: (on: boolean) => fake.mics.push(on),
     };
   },
   HostVideo: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
@@ -30,7 +30,7 @@ const tool = (name: string, args = {}) => act(async () => { await fake.handlers.
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
-  Object.assign(fake, { phase: 'idle', errorCode: undefined, speaking: false, micOn: true, heard: '', caption: '', secondsLeft: 180, lines: [], states: [], events: [], starts: 0, ends: 0 });
+  Object.assign(fake, { phase: 'idle', errorCode: undefined, speaking: false, micOn: true, heard: '', caption: '', secondsLeft: 180, lines: [], states: [], events: [], mics: [], starts: 0, ends: 0 });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
@@ -56,7 +56,7 @@ test('on the call: four fun buttons, the words when asked for, hang up, and noth
   fake.lines = [{ id: 1, who: 'avatar', text: 'Hello Emma!' }, { id: 2, who: 'user', text: 'Hi Santa!' }];
   fake.caption = 'How is'; fake.heard = 'I lost';
   const p = render(page());
-  expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Bells', 'Reindeer', 'Snow', 'Cookie', 'Show words', 'Hang up']);
+  expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Bells', 'Reindeer', 'Snow', 'Cookie', 'Show words', 'Hang up', 'Grown-up: put Santa on the TV']);
   // The words are off until someone asks for them.
   expect(screen.queryAllByRole('listitem')).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Show words' }));
@@ -144,4 +144,39 @@ test('while Santa says goodbye the fun buttons go, and a ring round hang up runs
   const p = render(page());
   expect(screen.queryByRole('button', { name: 'Bells' })).toBeNull();
   expect(p.container.querySelector('.sc-hang-ring')?.getAttribute('data-on')).toBe('true');
+});
+
+test('on the TV the microphone waits while Santa talks, so he never hears himself, and opens again after him', () => {
+  fake.phase = 'live';
+  const p = render(page());
+  fireEvent.click(screen.getByRole('button', { name: 'Grown-up: put Santa on the TV' }));
+  expect(screen.getByRole('switch', { name: /Santa waits his turn/ })).toHaveProperty('checked', true);
+  fireEvent.click(screen.getByRole('button', { name: 'It\'s on the TV' }));
+  expect(screen.getByRole('button', { name: 'Grown-up: TV mode is on' }).getAttribute('aria-pressed')).toBe('true');
+  fake.speaking = true; p.rerender(page());
+  expect(fake.mics).toEqual([false]);
+  // The microphone off is the wait, not a fault: no "Santa can't hear you".
+  fake.micOn = false; p.rerender(page());
+  expect(screen.queryByRole('button', { name: /can't hear you yet/ })).toBeNull();
+  fake.speaking = false; p.rerender(page());
+  act(() => { vi.advanceTimersByTime(600); });
+  expect(fake.mics).toEqual([false]);
+  act(() => { vi.advanceTimersByTime(200); });
+  expect(fake.mics).toEqual([false, true]);
+  // Off the TV, nothing waits.
+  fake.micOn = true;
+  fireEvent.click(screen.getByRole('button', { name: 'Grown-up: TV mode is on' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back to this screen only' }));
+  fake.speaking = true; p.rerender(page());
+  expect(fake.mics).toEqual([false, true]);
+});
+
+test('with "Santa waits his turn" off, TV mode leaves the microphone alone', () => {
+  fake.phase = 'live';
+  const p = render(page());
+  fireEvent.click(screen.getByRole('button', { name: 'Grown-up: put Santa on the TV' }));
+  fireEvent.click(screen.getByRole('switch', { name: /Santa waits his turn/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'It\'s on the TV' }));
+  fake.speaking = true; p.rerender(page());
+  expect(fake.mics).toEqual([]);
 });

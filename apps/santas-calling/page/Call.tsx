@@ -12,6 +12,8 @@ import { post, type OpenedCall } from './api.ts';
 import { Effect, FunButtons } from './Fun.tsx';
 import { Keepsake } from './Keepsake.tsx';
 import { playFun } from './sounds.ts';
+import { TV_TAIL_MS } from './tv.ts';
+import { Turn, TvSheet } from './Tv.tsx';
 import { Snow } from './Snow.tsx';
 import { WORDS } from './words.ts';
 
@@ -131,6 +133,27 @@ export function Call({ opened }: { opened: OpenedCall }) {
   };
   const [wordsOn, setWordsOn] = useState(false);
 
+  // On the TV, by mirroring: Santa's voice comes out of the TV, which the microphone would hear, so
+  // while he talks the microphone pauses, and opens a beat after he stops (the TV plays a beat behind).
+  const [tvSheet, setTvSheet] = useState(false);
+  const [tv, setTv] = useState(false);
+  const [waitTurn, setWaitTurn] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const holding = live && tv && waitTurn;
+  useEffect(() => {
+    if (!holding) {
+      if (paused) { setPaused(false); avatarRef.current.setMic(true); }
+      return;
+    }
+    if (speaking) {
+      if (!paused) { setPaused(true); avatarRef.current.setMic(false); }
+      return;
+    }
+    if (!paused) return;
+    const id = setTimeout(() => { setPaused(false); avatarRef.current.setMic(true); }, TV_TAIL_MS);
+    return () => clearTimeout(id);
+  }, [holding, speaking, paused]);
+
   if (phase === 'idle') {
     const away = !left ? [w.used, w.usedDetail] : !opened.lineOpen ? [w.resting, w.restingDetail(HOURS[invite.hours][0])] : null;
     return (
@@ -158,10 +181,11 @@ export function Call({ opened }: { opened: OpenedCall }) {
         <HostVideo avatar={avatar} name={w.calling} poster={santa} captions={false} className="sc-video">
           {live && <span className="sc-np"><i />{w.northPole}</span>}
           {live && <Effect id={fx?.id ?? null} run={fx?.run ?? 0} />}
+          {live && holding && <Turn santa={paused} words={w} />}
         </HostVideo>
         {!live && <Status phase={phase} code={errorCode} busy={busy} retryIn={retryIn} from={HOURS[invite.hours][0]} words={w} onAgain={ring} onHangUp={() => void avatar.end()} />}
         {live && wordsOn && <Transcript avatar={avatar} you={invite.name} santa={w.calling} />}
-        {live && (avatar.audioBlocked || !avatar.micOn) && (
+        {live && (avatar.audioBlocked || (!avatar.micOn && !paused)) && (
           <div className="sc-fix-wrap">
             {avatar.audioBlocked
               ? <button type="button" className="sc-big-gold" onClick={avatar.resumeAudio} aria-label={w.tapToHear}>🔊</button>
@@ -176,10 +200,14 @@ export function Call({ opened }: { opened: OpenedCall }) {
               <button type="button" className="sc-hangup" onClick={() => void avatar.end()} aria-label={w.hangUp}><HangUpIcon /></button>
               {goodbyeFill !== null && <span className="sc-hang-deer" aria-hidden="true">🦌</span>}
             </span>
-            <span className="sc-round-gap" aria-hidden="true" />
+            <button type="button" className="sc-round sc-tvb" aria-pressed={tv} aria-label={tv ? w.tv.on : w.tv.open} onClick={() => setTvSheet(true)}>📺</button>
           </div>
         )}
       </div>
+      {live && tvSheet && (
+        <TvSheet words={w} on={tv} wait={waitTurn} onWait={setWaitTurn}
+          onDone={() => { setTv(true); setTvSheet(false); }} onOff={() => { setTv(false); setTvSheet(false); }} onClose={() => setTvSheet(false)} />
+      )}
     </main>
   );
 }
